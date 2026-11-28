@@ -1,32 +1,56 @@
-from PyQt6.QtWidgets import QFrame, QWidget, QPushButton, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle, QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QProgressBar, QCheckBox, QGraphicsOpacityEffect
+from PyQt6.QtWidgets import (
+    QFrame, QWidget, QLabel, QPushButton, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
+    QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QProgressBar, QCheckBox, QGraphicsOpacityEffect, QScrollArea
+)
 from PyQt6.QtCore import Qt, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QPropertyAnimation, QRect, QEasingCurve, QSize, QObject, QTimer
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap, QFont, QIcon, QLinearGradient, QPainterPath
-import Themes
+from typing import Any, Optional, Protocol, runtime_checkable
+from ProjectClasses import Subtask, Weight
+from pathlib import Path
+import Protocols, Themes
 import os, time, datetime, re
 
 # Helper Funcs
 def get_resolved_icon_path(icon_str: str) -> str:
-    """Resolves an icon path dynamically, supporting built-in assets in icons/core and custom user files"""
+    """Resolves an icon path dynamically across core, selectable, custom, and legacy icon folders."""
     if not icon_str:
         return ""
-    
+
     if os.path.exists(icon_str):
         return icon_str
-    
-    dir_script = os.path.dirname(os.path.abspath(__file__))       # client/widgets
-    client_dir = os.path.dirname(dir_script)                      # client
-    root_dir = os.path.dirname(client_dir)                        # Venture root
-    
+
+    dir_script = os.path.dirname(os.path.abspath(__file__))  # client/widgets
+    client_dir = os.path.dirname(dir_script)                 # client
+    root_dir = os.path.dirname(client_dir)                   # Venture root
+    icons_dir = os.path.join(root_dir, "assets", "icons")
+
+    # Support paths like "selectable/icon_selectable_animals_cat.png"
+    rel_candidate = os.path.join(icons_dir, icon_str)
+    if os.path.exists(rel_candidate):
+        return rel_candidate
+
     base_name = os.path.basename(icon_str)
-    
-    core_path = os.path.join(root_dir, "assets", "icons", "core", base_name)
+
+    # Check core folder
+    core_path = os.path.join(icons_dir, "core", base_name)
     if os.path.exists(core_path):
         return core_path
-        
-    legacy_path = os.path.join(root_dir, "assets", "icons", base_name)
+
+    # Check other icon folders
+    if os.path.isdir(icons_dir):
+        for entry in sorted(os.listdir(icons_dir)):
+            if entry.lower() == "core":
+                continue
+            sub_path = os.path.join(icons_dir, entry, base_name)
+            if os.path.isfile(sub_path):
+                return sub_path
+
+    # Legacy path for fallbackss
+    legacy_path = os.path.join(icons_dir, base_name)
     if os.path.exists(legacy_path):
         return legacy_path
-        
+
     return ""
 
 def tint_pixmap(pixmap: QPixmap, colour: QColor) -> QPixmap:
@@ -104,6 +128,7 @@ class ProjectCardWidget(QWidget):
     def __init__(self, project_instance, parent=None):
         super().__init__(parent)
         self.project_instance = project_instance
+        self.controller: Optional[Protocols.AppHost] = getattr(project_instance, "controller_ref", None)
         self.base_max_len_name = getattr(project_instance, 'maxLenName', 25)
         self.base_max_len_desc = getattr(project_instance, 'maxLenDesc', 218)
         self.max_observed_width_name = None
@@ -120,8 +145,8 @@ class ProjectCardWidget(QWidget):
 
     def setup_ui(self):
         """Creates the Project Card's UI elements"""
-        activeFont = self.project_instance.controller_ref.activeJetFamFont if (self.project_instance.controller_ref and hasattr(self.project_instance.controller_ref, 'activeJetFamFont')) else "Arial"
-        theme = self.project_instance.controller_ref.current_theme if (self.project_instance.controller_ref and hasattr(self.project_instance.controller_ref, 'current_theme')) else Themes.THEME_DEFAULT
+        activeFont = self.controller.activeJetFamFont if self.controller else "Arial"
+        theme = self.controller.current_theme if self.controller else Themes.THEME_DEFAULT
 
         widgetLayout = QVBoxLayout(self)
         widgetLayout.setContentsMargins(0, 0, 0, 0)
@@ -285,6 +310,9 @@ class TaskCardWidget(QFrame):
         if not bool(self.task_instance.subtasks):
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+    def _get_host(self) -> Optional[Protocols.AppHost]:
+        return getattr(self.task_instance, "controller_ref", None)
+
     def update_status_visuals(self, new_status):
         """Triggers the background and text transition animation for task checkboxes."""
         current_status = getattr(self.task_instance, '_last_animated_status', None)
@@ -304,10 +332,10 @@ class TaskCardWidget(QFrame):
             self.sub_percentLabel.setText(f"{val}%")
 
     def setup_ui(self):
-        controller = getattr(self.task_instance, 'controller_ref', None)
-        activeFont = controller.activeJetFamFont if controller and hasattr(controller, 'activeJetFamFont') else "Arial"
-        theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
-        self.animator = getattr(controller, 'animator', None)
+        controller = self._get_host()
+        activeFont = controller.activeJetFamFont if controller else "Arial"
+        theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        self.animator = controller.animator if controller else None
 
         completed = bool(self.task_instance.status)
 
@@ -465,7 +493,7 @@ class TaskCardWidget(QFrame):
 
     def eventFilter(self, obj, event):
         if obj is self and not bool(self.task_instance.subtasks):
-            controller = getattr(self.task_instance, "controller_ref", None)
+            controller = self._get_host()
             theme = (
                 controller.current_theme
                 if controller and hasattr(controller, "current_theme")
@@ -500,9 +528,9 @@ class TaskCardWidget(QFrame):
         new_status = (state == Qt.CheckState.Checked.value or state == 2)
         self.task_instance.status = new_status
 
-        controller = getattr(self.task_instance, 'controller_ref', None)
-        theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
-
+        controller = self._get_host()
+        theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        
         start_bg1 = theme.core_tertiary_bg.hex1 if new_status else theme.core_pos_bg.hex1
         end_bg1 = theme.core_pos_bg.hex1 if new_status else theme.core_tertiary_bg.hex1
 
@@ -554,11 +582,11 @@ class TaskCardWidget(QFrame):
             QTimer.singleShot(250, self.on_update_callback)
 
     def createSubtaskPrompt(self):
-        controller = getattr(self.task_instance, 'controller_ref', None)
+        from Modals import CreateTaskOverlay
+        controller = self._get_host()
         if not controller:
             return
         controller.is_modal_active = True
-        from Menu_ProjectList import CreateTaskOverlay
         CreateTaskOverlay(
             parent=controller.stackedWidget,
             animator=controller.animator,
@@ -566,11 +594,10 @@ class TaskCardWidget(QFrame):
             title=f"CREATE SUBTASK FOR\n'{self.nameLabel.text()}'",
             is_subtask=True,
             on_create_callback=self.onSubtaskCreated,
-            controller=controller
+            controller=controller,
         )
     
     def onSubtaskCreated(self, sub_name, sub_weight=None):
-        from ProjectClasses import Subtask, Weight
         new_sub = Subtask(
             parentID=self.task_instance.taskID,
             subtaskID=int(time.time()),
@@ -590,11 +617,11 @@ class TaskCardWidget(QFrame):
             self.on_update_callback(refresh_list=True)
 
     def editTaskPrompt(self):
-        controller = getattr(self.task_instance, 'controller_ref', None)
+        from Modals import EditTaskOverlay
+        controller = self._get_host()
         if not controller:
             return
         controller.is_modal_active = True
-        from Menu_ProjectList import EditTaskOverlay
         EditTaskOverlay(
             parent=controller.stackedWidget,
             animator=controller.animator,
@@ -613,11 +640,11 @@ class TaskCardWidget(QFrame):
             self.on_update_callback(refresh_list=True)
 
     def deleteTaskPrompt(self):
-        controller = getattr(self.task_instance, 'controller_ref', None)
+        from Modals import ConfirmActionOverlay
+        controller = self._get_host()
         if not controller:
             return
         controller.is_modal_active = True
-        from Menu_ProjectList import ConfirmActionOverlay
         ConfirmActionOverlay(
             parent=controller.stackedWidget,
             animator=controller.animator,
@@ -645,11 +672,14 @@ class SubtaskCardWidget(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setup_ui()
 
+    def _get_host(self) -> Optional[Protocols.AppHost]:
+            return getattr(self.subtask, "controller_ref", None)
+
     def setup_ui(self):
-        controller = getattr(self.subtask, 'controller_ref', None)
-        activeFont = controller.activeJetFamFont if controller and hasattr(controller, 'activeJetFamFont') else "Arial"
-        theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
-        self.animator = getattr(controller, 'animator', None)
+        controller = self._get_host()
+        activeFont = controller.activeJetFamFont if controller else "Arial"
+        theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        self.animator = controller.animator if controller else None
 
         completed = bool(getattr(self.subtask, 'status', False))
 
@@ -803,11 +833,11 @@ class SubtaskCardWidget(QFrame):
             QTimer.singleShot(250, self.on_update_callback)
 
     def editTaskPrompt(self):
+        from Modals import EditTaskOverlay
         controller = getattr(self.subtask, 'controller_ref', None)
         if not controller:
             return
         controller.is_modal_active = True
-        from Menu_ProjectList import EditTaskOverlay
         EditTaskOverlay(
             parent=controller.stackedWidget,
             animator=controller.animator,
@@ -827,11 +857,11 @@ class SubtaskCardWidget(QFrame):
             self.on_update_callback(refresh_list=True)
 
     def deleteTaskPrompt(self):
+        from Modals import ConfirmActionOverlay
         controller = getattr(self.subtask, 'controller_ref', None)
         if not controller:
             return
         controller.is_modal_active = True
-        from Menu_ProjectList import ConfirmActionOverlay
         ConfirmActionOverlay(
             parent=controller.stackedWidget,
             animator=controller.animator,
@@ -848,6 +878,171 @@ class SubtaskCardWidget(QFrame):
             parent_task.subtasks = [s for s in parent_task.subtasks if (s.subtaskID if hasattr(s, 'subtaskID') else s.get("subtaskID")) != self.subtask.subtaskID]
         if self.on_update_callback:
             self.on_update_callback(refresh_list=True)
+
+class IconCard(QFrame):
+    """Selectable card widget holding a tinted icon and clean label inside a QVBoxLayout."""
+    def __init__(self, icon_name: str, parent=None, on_select=None, controller=None, theme=None, active_font: str = None):
+        super().__init__(parent)
+        self.icon_name = icon_name
+        self.on_select = on_select
+        self.controller = controller
+        self.theme = theme or (controller.current_theme if controller and hasattr(controller, "current_theme") else Themes.THEME_DEFAULT)
+        self.activeFont = active_font or (controller.activeJetFamFont if controller and hasattr(controller, "activeJetFamFont") else "Arial")
+        self.animator = getattr(controller, "animator", None) if controller else None
+
+        self.setObjectName("icon_card")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        self.normal_color = QColor(self.theme.core_widgets_gentext)
+        self.hover_color = QColor(self.theme.core_pos_bg.hex2)
+
+        self.normal_pixmap: Optional[QPixmap] = None
+        self.hover_pixmap: Optional[QPixmap] = None
+        self._hover_progress: float = 0.0
+        self._pixmap_anim: Optional[QVariantAnimation] = None
+        self._text_anim = None
+
+        self.setup_ui()
+
+    @staticmethod
+    def _format_display_name(filename: str) -> str:
+        stem = os.path.splitext(os.path.basename(filename))[0]
+        parts = stem.split("_")
+        return parts[-1] if parts else stem
+
+    def _load_and_cache_pixmaps(self):
+        resolved = get_resolved_icon_path(self.icon_name)
+        if not resolved:
+            return
+        base_pm = QPixmap(resolved)
+        if base_pm.isNull():
+            return
+        scaled_pm = base_pm.scaled(
+            QSize(32, 32),
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self.normal_pixmap = tint_pixmap(scaled_pm, self.normal_color)
+        self.hover_pixmap = tint_pixmap(scaled_pm, self.hover_color)
+
+    def _render_blended_pixmap(self, t: float) -> Optional[QPixmap]:
+        if not self.normal_pixmap or self.normal_pixmap.isNull():
+            return self.hover_pixmap
+        if not self.hover_pixmap or self.hover_pixmap.isNull():
+            return self.normal_pixmap
+
+        t = max(0.0, min(1.0, float(t)))
+        if t <= 0.0:
+            return self.normal_pixmap
+        if t >= 1.0:
+            return self.hover_pixmap
+
+        blended = QPixmap(self.normal_pixmap.size())
+        blended.fill(Qt.GlobalColor.transparent)
+
+        painter = QPainter(blended)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+        painter.setOpacity(1.0 - t)
+        painter.drawPixmap(0, 0, self.normal_pixmap)
+
+        painter.setOpacity(t)
+        painter.drawPixmap(0, 0, self.hover_pixmap)
+        painter.end()
+        return blended
+
+    def _on_pixmap_anim_value(self, value: float):
+        try:
+            self._hover_progress = float(value)
+            pm = self._render_blended_pixmap(self._hover_progress)
+            if pm and not pm.isNull():
+                self.iconLabel.setPixmap(pm)
+                self.iconLabel.update()
+        except RuntimeError:
+            return
+
+    def _apply_visual_state(self, hovered: bool, animate: bool = True):
+        target_t = 1.0 if hovered else 0.0
+        start_col = self.hover_color.name() if not hovered else self.normal_color.name()
+        end_col = self.hover_color.name() if hovered else self.normal_color.name()
+
+        if not animate:
+            if self._pixmap_anim is not None:
+                self._pixmap_anim.stop()
+            self._hover_progress = target_t
+            pm = self._render_blended_pixmap(target_t)
+            if pm and not pm.isNull():
+                self.iconLabel.setPixmap(pm)
+            self.nameLabel.setStyleSheet(f"color: {end_col}; background: transparent; border: none;")
+            self.iconLabel.update()
+            self.nameLabel.update()
+            self.update()
+            return
+
+        if self._pixmap_anim is not None:
+            self._pixmap_anim.stop()
+
+        self._pixmap_anim = QVariantAnimation(self)
+        self._pixmap_anim.setDuration(250)
+        self._pixmap_anim.setStartValue(self._hover_progress)
+        self._pixmap_anim.setEndValue(target_t)
+        self._pixmap_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._pixmap_anim.valueChanged.connect(self._on_pixmap_anim_value)
+        self._pixmap_anim.start()
+
+        if self.animator:
+            txt_anim = self.animator.createAnimation(self.nameLabel, "text", start_col, end_col, duration=160)
+            if txt_anim:
+                self._text_anim = txt_anim
+                txt_anim.start()
+            else:
+                self.nameLabel.setStyleSheet(f"color: {end_col}; background: transparent; border: none;")
+        else:
+            self.nameLabel.setStyleSheet(f"color: {end_col}; background: transparent; border: none;")
+
+        self.nameLabel.update()
+        self.update()
+
+    def setup_ui(self):
+        self.setFont(QFont(self.activeFont, 9, QFont.Weight.Bold))
+        self.setStyleSheet("QFrame#icon_card { background: transparent; border: none; }")
+
+        cardLayout = QVBoxLayout(self)
+        cardLayout.setContentsMargins(6, 6, 6, 6)
+        cardLayout.setSpacing(4)
+        cardLayout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.iconLabel = QLabel("", self)
+        self.iconLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.iconLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.iconLabel.setStyleSheet("background: transparent; border: none;")
+
+        self.nameLabel = QLabel(self._format_display_name(self.icon_name), self)
+        self.nameLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.nameLabel.setFont(QFont(self.activeFont, 9, QFont.Weight.Bold))
+        self.nameLabel.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.nameLabel.setStyleSheet(f"color: {self.normal_color.name()}; background: transparent; border: none;")
+
+        cardLayout.addWidget(self.iconLabel)
+        cardLayout.addWidget(self.nameLabel)
+
+        self._load_and_cache_pixmaps()
+        self._apply_visual_state(hovered=False, animate=False)
+
+    def enterEvent(self, event):
+        self._apply_visual_state(hovered=True, animate=True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._apply_visual_state(hovered=False, animate=True)
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.on_select:
+            self.on_select(self.icon_name)
+        super().mousePressEvent(event)
 
 # Reusable Buttons
 class HoverButton(QPushButton):
@@ -1015,11 +1210,11 @@ class SmoothGradientWidget(QWidget):
 
 class RoundedScrollBar(QScrollBar):
     """Custom painted scrollbar because QSS is annoying"""
-    def __init__(self, orientation=Qt.Orientation.Vertical, parent=None, controller=None):
+    def __init__(self, orientation=Qt.Orientation.Vertical, parent=None, controller: Optional[Protocols.UIHost] = None):
         super().__init__(orientation, parent)
-        self.controller = controller
-        theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
-        
+        self.controller: Optional[Protocols.UIHost] = controller
+        theme = self.controller.current_theme if self.controller else Themes.THEME_DEFAULT
+
         self.handle_colour = QColor(f"{theme.scroll_handle}")
         self.setMouseTracking(True)
         
@@ -1027,13 +1222,16 @@ class RoundedScrollBar(QScrollBar):
         self.color_anim.setDuration(200)
         self.color_anim.valueChanged.connect(self._on_colour_anim_value)
 
+    def _theme(self):
+        return self.controller.current_theme if self.controller else Themes.THEME_DEFAULT
+
     def _on_colour_anim_value(self, colour):
         self.handle_colour = colour
         self.update()
 
     def enterEvent(self, event):
         self.is_hovered = True
-        theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
+        theme = self._theme()
         self.color_anim.stop()
         self.color_anim.setStartValue(self.handle_colour)
         self.color_anim.setEndValue(QColor(f"{theme.scroll_handle_hover}"))
@@ -1042,7 +1240,7 @@ class RoundedScrollBar(QScrollBar):
 
     def leaveEvent(self, event):
         self.is_hovered = False
-        theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
+        theme = self._theme()
         self.color_anim.stop()
         self.color_anim.setStartValue(self.handle_colour)
         self.color_anim.setEndValue(QColor(f"{theme.scroll_handle}"))
@@ -1056,7 +1254,7 @@ class RoundedScrollBar(QScrollBar):
         opt = QStyleOptionSlider()
         self.initStyleOption(opt)
         
-        theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
+        theme = self._theme()
         
         track_rect = self.rect()
         painter.setPen(QPen(QColor(f"{theme.scroll_border}"), 2))
@@ -1130,9 +1328,8 @@ class CustomStackedWidget(QStackedWidget):
                 target_widget.show()
                 target_widget.setGeometry(0, 0, w, h)
 
-                from Menu_ProjectList import ProjectDetailPage
                 anim_out = QPropertyAnimation(current_widget, b"geometry", self)
-                anim_out.setDuration(duration if not isinstance(target_widget, ProjectDetailPage) else duration-150)
+                anim_out.setDuration(duration)
                 anim_out.setStartValue(QRect(0, 0, w, h))
                 anim_out.setEndValue(QRect(-w, 0, w, h))
                 anim_out.setEasingCurve(QEasingCurve.Type.InQuart)
@@ -1153,10 +1350,10 @@ class ToastNotification(QWidget):
     """Quick notification that shows to confirm notable actions."""
     def __init__(self, message: str, toast_type: str = "info", duration: int = 2500, parent=None, controller=None, anchor_to_main: bool = False):
         super().__init__(parent)
-        self.controller = controller
+        self.controller: Optional[Protocols.AppHost] = controller
         self.anchor_to_main = anchor_to_main
-        self.theme = controller.current_theme if (controller and hasattr(controller, "current_theme")) else Themes.THEME_DEFAULT
-        self.activeFont = controller.activeJetFamFont if (controller and hasattr(controller, "activeJetFamFont")) else "Arial"
+        self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        self.activeFont = controller.activeJetFamFont if controller else "Arial"
         self.toast_type = toast_type.lower() if toast_type else "info"
         self.duration = duration
 
@@ -1219,9 +1416,8 @@ class ToastNotification(QWidget):
             return
         parent_rect = self.parent().rect()
         sidebar_w = 0
-        if self.controller and hasattr(self.controller, "sidebarWidget") and self.controller.sidebarWidget:
-            if self.controller.sidebarWidget.isVisible():
-                sidebar_w = self.controller.sidebarWidget.width()
+        if self.controller and self.controller.sidebarWidget and self.controller.sidebarWidget.isVisible():
+            sidebar_w = self.controller.sidebarWidget.width()
 
         main_area_width = max(0, parent_rect.width() - sidebar_w)
         margin_x = 24
@@ -1231,7 +1427,7 @@ class ToastNotification(QWidget):
         else:
             current_page = (
                 self.controller.stackedWidget.currentWidget()
-                if (self.controller and hasattr(self.controller, "stackedWidget") and self.controller.stackedWidget)
+                if (self.controller and isinstance(self.controller.stackedWidget, QStackedWidget))
                 else None
             )
             margin_y = 95 if (current_page and current_page.__class__.__name__ == "ProjectDetailPage") else 14
@@ -1266,13 +1462,13 @@ class ToastNotification(QWidget):
 
 class DueTasksPopup(QWidget):
     """Floating hover card listing tasks and projects due on a hovered calendar date."""
-    def __init__(self,date_label: str, task_names: list[str] = None, project_names: list[str] = None, parent=None, controller=None):
+    def __init__(self, date_label: str, task_names: list[str] = None, project_names: list[str] = None, parent: Optional[QWidget]=None, controller: Optional[Protocols.UIHost]=None):
         super().__init__(parent)
         task_names = list(task_names or [])
         project_names = list(project_names or [])
 
-        self.theme = controller.current_theme if (controller and hasattr(controller, "current_theme")) else Themes.THEME_DEFAULT
-        active_font = controller.activeJetFamFont if (controller and hasattr(controller, "activeJetFamFont")) else "Arial"
+        self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        active_font = controller.activeJetFamFont if controller else "Arial"
 
         self.setObjectName("DueTasksPopup")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -1343,3 +1539,102 @@ class DueTasksPopup(QWidget):
         self.raise_()
         self.show()
         self._fade_in.start()
+
+class IconPickerPopup(QWidget):
+    """Pop-up widget that displays selectable icons. Uses IconCards."""
+    def __init__(self, icon_keys: list[str], current_icon: str, on_select, theme, active_font: str, animator=None, controller=None, parent=None, cols: int = 3):
+        super().__init__(parent)
+        self.on_select = on_select
+        self.theme = theme
+        self.active_font = active_font
+        self.animator = animator
+        self.controller = controller
+
+        self.max_height = 400
+        self.setObjectName("IconPickerPopup")
+        self.setMaximumHeight(900)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "QWidget#IconPickerPopup {"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {theme.core_bg_widgets.hex1}, stop:1 {theme.core_bg_widgets.hex2});"
+            f"    border: 3px solid {theme.core_widgets_border};"
+            f"    border-radius: 14px;"
+            "}"
+        )
+
+        # Scroll Area
+        outer_layout = QHBoxLayout(self)
+        outer_layout.setContentsMargins(10, 10, 8, 10)
+        outer_layout.setSpacing(6)
+
+        self.scrollArea = QScrollArea(self)
+        self.scrollArea.setWidgetResizable(True)
+        self.scrollArea.setFrameShape(QFrame.Shape.NoFrame)
+        self.scrollArea.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scrollArea.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scrollArea.setStyleSheet("background: transparent; border: none;")
+
+        self.scrollContent = QWidget(self.scrollArea)
+        self.scrollContent.setStyleSheet("background: transparent; border: none;")
+
+        # Actual Content
+        grid = QGridLayout(self.scrollContent)
+        grid.setContentsMargins(2, 2, 4, 2)
+        grid.setSpacing(10)
+
+        for idx, icon_key in enumerate(icon_keys):
+            row, col = divmod(idx, cols)
+            card = IconCard(
+                icon_name=icon_key,
+                parent=self.scrollContent,
+                on_select=self._pick,
+                controller=self.controller,
+                theme=self.theme,
+                active_font=self.active_font,
+            )
+            grid.addWidget(card, row, col)
+
+        self.scrollArea.setWidget(self.scrollContent)
+
+        v_bar = RoundedScrollBar(Qt.Orientation.Vertical, self.scrollArea, controller=self.controller)
+        v_bar.setFixedWidth(14)
+        self.scrollArea.setVerticalScrollBar(v_bar)
+
+        outer_layout.addWidget(self.scrollArea, 1)
+        outer_layout.addWidget(v_bar)
+
+        # Size to fit columns cleanly while capping height so vertical scrolling activates
+        self.scrollContent.adjustSize()
+        content_w = self.scrollContent.sizeHint().width()
+        total_w = content_w + v_bar.width() + 34
+        desired_h = self.scrollContent.sizeHint().height() + 24
+        self.resize(total_w, min(self.max_height, desired_h))
+
+    def _pick(self, icon_key: str):
+        if self.on_select:
+            self.on_select(icon_key)
+        self.close()
+
+    @staticmethod
+    def load_icons(icons_root: str | Path | None = None) -> list[str]:
+        """Loads all icons from non-'core' subfolders (e.g. 'selectable', 'custom')."""
+        if icons_root is not None:
+            icons_dir = Path(icons_root)
+        else:
+            root_dir = Path(__file__).resolve().parents[2]
+            icons_dir = root_dir / "assets" / "icons"
+
+        if not icons_dir.is_dir():
+            return []
+
+        seen = set()
+        available_icons = []
+
+        for subdir in sorted(icons_dir.iterdir(), key=lambda p: p.name.lower()):
+            if not subdir.is_dir() or subdir.name.lower() == "core":
+                continue
+            for entry in sorted(subdir.iterdir(), key=lambda p: p.name.lower()):
+                if entry.is_file() and entry.suffix.lower() == ".png" and entry.name not in seen:
+                    seen.add(entry.name)
+                    available_icons.append(entry.name)
+        return available_icons

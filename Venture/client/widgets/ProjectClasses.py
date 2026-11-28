@@ -1,5 +1,4 @@
 import Themes
-from CustomWidgets import ProjectCardWidget, TaskCardWidget, get_resolved_icon_path, tint_pixmap
 from PyQt6.QtWidgets import *
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
@@ -16,7 +15,14 @@ class Weight(enum.Enum):
     HIGH_PRIORITY = 3
 
 class Project:
-    def __init__(self, projectID: int, name: str, desc: str, time_create: str, time_elapsed: str, last_update: str, tasks: list, tags: list[QObject], icon, progress: float, deadline, status=Status.NOT_STARTED, time_start: str = ""):
+    def __init__(self,
+        projectID: int, name: str, desc: str,
+        time_create: str, time_elapsed: str, last_update: str,
+        tasks: list, tags: list,
+        icon, progress: float, deadline,
+        status=Status.NOT_STARTED,
+        time_start: str = "",
+    ):
         self.maxLenName = 25
         self.maxLenDesc = 218
         
@@ -82,9 +88,9 @@ class Project:
         except (ValueError, TypeError):
             self.time_elapsed = "0d 0h 0m"
 
-    def newDisplayWidget(self, parent: QObject=None):
-        """Creates a new ProjectCardWidget."""
-        return ProjectCardWidget(self, parent)
+    # def newDisplayWidget(self, parent: QObject=None):
+    #     """Creates a new ProjectCardWidget."""
+    #     return ProjectCardWidget(self, parent)
 
     def recalculate_progress(self):
         """Calculates project progress based on task weights and completion rules."""
@@ -184,10 +190,10 @@ class Task:
         self.controller_ref = None
         self.project_ref = None
 
-    def newDisplayWidget(self, parent: QObject=None, on_update_callback=None):
-        widget = TaskCardWidget(self, parent, on_update_callback)
-        self.widget_ref = widget
-        return widget
+    # def newDisplayWidget(self, parent: QObject=None, on_update_callback=None):
+    #     widget = TaskCardWidget(self, parent, on_update_callback)
+    #     self.widget_ref = widget
+    #     return widget
 
     def recalculate_task_progress(self):
         subtasks = getattr(self, 'subtasks', [])

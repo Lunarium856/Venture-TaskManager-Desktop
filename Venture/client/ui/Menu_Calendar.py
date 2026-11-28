@@ -1,4 +1,5 @@
-import SettingsHandler, Themes, AnimationHandler, DummyList
+import Themes, Protocols
+from typing import Any, Optional, Protocol, runtime_checkable
 from ProjectClasses import Project, Task, Subtask, Tag, Status
 from CustomWidgets import HoverButton, RoundedScrollBar, SmoothGradientWidget, DueTasksPopup, get_resolved_icon_path, tint_pixmap
 from PyQt6.QtWidgets import *
@@ -95,9 +96,10 @@ class DayCellWidget(QWidget):
             return
 
         self.calendar_page.hideDueTasksPopup()
+        host: Optional[Protocols.AppHost] = self.controller
         popup_parent = (
-            self.controller.stackedWidget
-            if (self.controller and getattr(self.controller, "stackedWidget", None))
+            host.stackedWidget
+            if (host and host.stackedWidget is not None)
             else self.calendar_page.viewContainer
         )
         popup = DueTasksPopup(
@@ -105,7 +107,7 @@ class DayCellWidget(QWidget):
             task_names=self.task_events,
             project_names=self.project_events,
             parent=popup_parent,
-            controller=self.controller,
+            controller=host,
         )
         self.calendar_page._active_popup = popup
 

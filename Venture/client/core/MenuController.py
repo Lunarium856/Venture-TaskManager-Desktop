@@ -225,9 +225,7 @@ class MainController(QMainWindow):
         self.stackedWidget.setCurrentWidget(self.page_project_list)
 
     def navigateTo(self, target_widget, priority=False):
-        """
-        Switches views with sliding entrance/exit animations based on stack hierarchy ranks or the optional priority flag
-        """
+        """Switches views with sliding entrance/exit animations based on stack hierarchy ranks or the optional priority flag"""
         if self.stackedWidget.is_animating:
             return
         
@@ -252,8 +250,8 @@ class MainController(QMainWindow):
                 enter_anim = True
             else:
                 enter_anim = False
-
-        self.stackedWidget.animateTransition(target_widget, enter_anim=enter_anim)
+        duration = 150 if is_project_detail else 300
+        self.stackedWidget.animateTransition(target_widget, enter_anim=enter_anim, duration=duration)
 
     def goToProjects(self):
         self.updateSidebar(self.sender())

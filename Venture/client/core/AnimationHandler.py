@@ -1,9 +1,7 @@
-import SettingsHandler, Themes, DummyList
-from ProjectClasses import Project, Task, Subtask, Tag
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6.QtCore import *
-import sys, json, os, time, datetime, re, sqlite3
+from PyQt6.QtCore import Qt, QObject, QVariantAnimation, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve
+from PyQt6.QtWidgets import QLabel, QGraphicsOpacityEffect, QPushButton
+from PyQt6.QtGui import QColor, QIcon, QPixmap, QPainter
+import re
 
 class Animator(QObject):
     @staticmethod

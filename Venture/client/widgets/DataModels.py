@@ -1,8 +1,7 @@
-import Themes
 from PyQt6.QtWidgets import *
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
-import os, enum, datetime
+import enum, datetime
 
 class Status(enum.Enum):
     NOT_STARTED = 1
@@ -87,10 +86,6 @@ class Project:
             self.time_elapsed = f"{days}d {hours}h {minutes}m"
         except (ValueError, TypeError):
             self.time_elapsed = "0d 0h 0m"
-
-    # def newDisplayWidget(self, parent: QObject=None):
-    #     """Creates a new ProjectCardWidget."""
-    #     return ProjectCardWidget(self, parent)
 
     def recalculate_progress(self):
         """Calculates project progress based on task weights and completion rules."""
@@ -245,15 +240,3 @@ class Tag:
         self.desc = desc
         self.textcolour = textcolour
         self.bgcolour = bgcolour
-
-    def newDisplayWidget(self, parent: QObject=None, parentWidget: QWidget=None):
-        theme = self.controller_ref.current_theme if (self.controller_ref and hasattr(self.controller_ref, 'current_theme')) else Themes.THEME_DEFAULT
-        tagWidget = QWidget(parentWidget)
-        tagWidget.setStyleSheet(
-            f"border: 3px solid {theme.core_widgets_border};"
-            "border-radius: 10px;"
-            f"color: {theme.core_widgets_gentext};"
-            f"background-color: {getattr(self, 'bgcolour', '#ff0000')};"
-            "padding: 5px 10px;"
-        )
-        return tagWidget

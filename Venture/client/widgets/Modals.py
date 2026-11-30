@@ -7,16 +7,16 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QEvent, QTimer
 from PyQt6.QtGui import QFont
-from ProjectClasses import Weight
-from typing import Any, Optional, Protocol, runtime_checkable
+from DataModels import Weight
+from typing import Optional
 from CustomWidgets import HoverButton, IconPickerPopup
 import Themes
-import os, time, calendar, datetime, re
+import os, calendar, datetime
 
 # Modal Overlays
 class CreateProjectOverlay(QWidget):
     """Modal overlay for creating projects"""
-    def __init__(self, parent=None, animator=None, activeFont=None, on_create_callback=None, controller=None):
+    def __init__(self, parent=None, animator=None, activeFont=None, title="CREATE NEW PROJECT", on_create_callback=None, controller=None):
         super().__init__(parent)
         self.animator = animator
         self.activeFont = activeFont if activeFont else "Arial"
@@ -456,6 +456,49 @@ class EditProjectOverlay(CreateProjectOverlay):
                     parts = stem.split("_")
                     label = parts[-1] if parts else stem
                     self.iconPickerBtn.setText(label.upper())
+        self.btnCreate.setText("SAVE")
+
+    def acceptOverlay(self):
+        if self.is_submitting:
+            return
+        name = self.nameInput.text().strip()
+        readable_deadline, iso_deadline, dt_obj = self.get_deadline_values()
+
+        if dt_obj < datetime.date.today():
+            QMessageBox.warning(self, "Invalid Deadline", "The deadline cannot be set to a date before the current date.")
+            return
+
+        deadline = iso_deadline
+        desc = self.descInput.toPlainText().strip()
+        if name and self.on_save_callback:
+            self.is_submitting = True
+            self.on_save_callback(name, deadline, desc, self.selected_icon)
+            if self.controller and hasattr(self.controller, "showToast"):
+                self.controller.showToast(f"Saved changes to '{name}'", toast_type="success")
+            QTimer.singleShot(250, lambda: setattr(self, 'is_submitting', False))
+        self.closeOverlay()
+
+class AddTagsOverlay(CreateProjectOverlay):
+    """Modal for editing the selected card's tags"""
+    def __init__(self, parent=None, animator=None, activeFont=None, selected_card=None, on_save_callback=None, controller=None):
+        self.selected_card = selected_card
+        self.on_save_callback = on_save_callback
+        super().__init__(parent=parent, animator=animator, activeFont=activeFont, on_create_callback=None, controller=controller)
+        
+        if not self.selected_card:
+            return
+        
+        self.nameInput.setText(self.project_instance.name)
+        self.descInput.setPlainText(self.project_instance.desc)
+        if hasattr(self.project_instance, 'deadline') and self.project_instance.deadline:
+            self.set_initial_date(self.project_instance.deadline)
+        if getattr(self.project_instance, 'icon', None):
+            self.selected_icon = self.project_instance.icon
+            if isinstance(self.selected_icon, str):
+                stem = os.path.splitext(os.path.basename(self.selected_icon))[0]
+                parts = stem.split("_")
+                label = parts[-1] if parts else stem
+                self.iconPickerBtn.setText(label.upper())
         self.btnCreate.setText("SAVE")
 
     def acceptOverlay(self):

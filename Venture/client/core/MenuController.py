@@ -11,12 +11,11 @@ sys.path.append(os.path.join(client_dir, 'core'))
 sys.path.append(os.path.join(client_dir, 'data'))
 
 import AnimationHandler, SettingsHandler, Menu_ProjectList, Menu_About, Menu_Archive, Menu_Calendar, Menu_Tags, Menu_Settings, Themes, DummyList
-from ProjectClasses import Project, Task, Subtask, Tag
 from CustomWidgets import CustomStackedWidget, ToastNotification
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6.QtCore import *
-import json, time, datetime, sqlite3, ctypes
+from PyQt6.QtCore import Qt, QCoreApplication, QSize, QTimer, QObject, QEvent
+from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel, QWidget, QVBoxLayout, QHBoxLayout, QPushButton
+from PyQt6.QtGui import QIcon, QColor, QFont, QFontDatabase, QBrush, QPalette, QLinearGradient
+import ctypes
 
 class MainController(QMainWindow):
     def __init__(self):
@@ -116,13 +115,16 @@ class MainController(QMainWindow):
 
         self.sidebar_button_main = QPushButton(" Projects", self)
         self.sidebar_button_calendar = QPushButton(" Calendar", self)
-        self.sidebar_button_tags = QPushButton(" Edit Tags", self)
-        self.sidebar_button_archive = QPushButton(" Archive", self)
+        # self.sidebar_button_tags = QPushButton(" Edit Tags", self)
+        # self.sidebar_button_archive = QPushButton(" Archive", self)
         self.sidebar_button_settings = QPushButton(" Settings", self)
         self.sidebar_button_about = QPushButton(" About", self)
 
-        self.sidebarBtnList = [self.sidebar_button_main, self.sidebar_button_calendar, self.sidebar_button_tags, 
-                               self.sidebar_button_archive, self.sidebar_button_settings, self.sidebar_button_about]
+        # self.sidebarBtnList = [self.sidebar_button_main, self.sidebar_button_calendar, self.sidebar_button_tags, 
+        #                        self.sidebar_button_archive, self.sidebar_button_settings, self.sidebar_button_about]
+
+        self.sidebarBtnList = [self.sidebar_button_main, self.sidebar_button_calendar,
+                               self.sidebar_button_settings, self.sidebar_button_about]
 
         self.mainMenuLayout.addWidget(self.stackedWidget, 1)
         self.mainMenuLayout.addWidget(self.sidebarWidget)
@@ -140,6 +142,7 @@ class MainController(QMainWindow):
                 try:
                     button.setIcon(QIcon(icon))
                     button.setIconSize(QSize(24, 24))
+                    button.setCursor(Qt.CursorShape.PointingHandCursor)
                     init_color = QColor(f"{self.current_theme.sidebar_activebtn}") if button == self.activeButton else QColor(f"{self.current_theme.sidebar_neutralbtn}")
                     self.animator.createAnimation(button, "icon", QColor("#000000"), init_color, duration=1).start() # 000000 used as baseline placeholder colour upon init
                 except IndexError: pass
@@ -164,8 +167,8 @@ class MainController(QMainWindow):
 
         self.sidebar_button_main.clicked.connect(self.goToProjects)
         self.sidebar_button_calendar.clicked.connect(self.goToCalendar)
-        self.sidebar_button_tags.clicked.connect(self.goToTags)
-        self.sidebar_button_archive.clicked.connect(self.goToArchive)
+        # self.sidebar_button_tags.clicked.connect(self.goToTags)
+        # self.sidebar_button_archive.clicked.connect(self.goToArchive)
         self.sidebar_button_settings.clicked.connect(self.goToSettings)
         self.sidebar_button_about.clicked.connect(self.goToAbout)
 

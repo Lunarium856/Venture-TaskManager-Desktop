@@ -1,9 +1,14 @@
-import SettingsHandler, Themes, AnimationHandler, DummyList
-from ProjectClasses import Project, Task, Subtask, Tag
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6.QtCore import *
-import sys, json, os, time, datetime, re, sqlite3
+import Themes, Protocols
+from typing import Optional
+from CustomWidgets import HoverButton, SmoothGradientWidget, DueTasksPopup
+from PyQt6.QtCore import Qt, QEvent, QPoint
+from PyQt6.QtWidgets import (
+    QWidget, QLabel,
+    QVBoxLayout, QHBoxLayout, QGridLayout
+)
+from PyQt6.QtGui import QFont
+import datetime
+from Menu_ProjectList import load_projects_from_json
 
 class ArchivePage(QWidget):
     def __init__(self, controller):

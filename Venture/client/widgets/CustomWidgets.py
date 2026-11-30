@@ -1,15 +1,16 @@
+from PyQt6.QtCore import Qt, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QPropertyAnimation, QRect, QEasingCurve, QSize, QTimer
 from PyQt6.QtWidgets import (
     QFrame, QWidget, QLabel, QPushButton, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
     QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
     QProgressBar, QCheckBox, QGraphicsOpacityEffect, QScrollArea
 )
-from PyQt6.QtCore import Qt, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QPropertyAnimation, QRect, QEasingCurve, QSize, QObject, QTimer
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap, QFont, QIcon, QLinearGradient, QPainterPath
-from typing import Any, Optional, Protocol, runtime_checkable
-from ProjectClasses import Subtask, Weight
+from typing import Optional
+from DataModels import Subtask, Weight
+from JSONHandler import parse_deadline_to_readable
 from pathlib import Path
 import Protocols, Themes
-import os, time, datetime, re
+import os, time, re
 
 # Helper Funcs
 def get_resolved_icon_path(icon_str: str) -> str:
@@ -98,29 +99,6 @@ def animate_progress_bar(prog_bar, target_value, duration=300):
     anim.setEasingCurve(QEasingCurve.Type.OutCubic)
     anim.start()
     prog_bar._anim = anim
-
-def parse_deadline_to_readable(deadline_str):
-    """Converts ISO deadline strings into a human-readable format (e.g. 'Feb 15 2027')."""
-    if not deadline_str or deadline_str == "No Deadline":
-        return "No Deadline"
-    try:
-        dt = datetime.date.fromisoformat(deadline_str)
-        return dt.strftime("%b %d %Y")
-    except ValueError:
-        pass
-    try:
-        dt = datetime.datetime.strptime(deadline_str, "%b %d %Y").date()
-        return dt.strftime("%b %d %Y")
-    except ValueError:
-        pass
-    try:
-        parts = deadline_str.split('/')
-        if len(parts) == 3:
-            dt = datetime.date(int(parts[2]), int(parts[1]), int(parts[0]))
-            return dt.strftime("%b %d %Y")
-    except Exception:
-        pass
-    return deadline_str
 
 # Data Cards
 class ProjectCardWidget(QWidget):
@@ -1054,6 +1032,7 @@ class HoverButton(QPushButton):
         self.start_val = []
         self.end_val = []
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def setHoverData(self, anim_type, start_val, end_val):
         """Stores animation details"""
@@ -1102,6 +1081,28 @@ class EditIconButton(HoverButton):
             f"outline: none;"
         )
         self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_pos_border_hover])
+
+class TagsIconButton(HoverButton):
+    """Reusable Delete button with preset styling and icon resolution"""
+    def __init__(self, parent=None, animator=None, theme=None, fixed_width=32):
+        super().__init__("", parent=parent, animator=animator)
+        theme = theme or (parent.controller_ref.current_theme if parent and hasattr(parent, 'controller_ref') and parent.controller_ref else Themes.THEME_DEFAULT)
+        
+        self.setFixedSize(fixed_width, 32)
+        tags_icon_path = get_resolved_icon_path("icon_sidebar_tags.png")
+        if tags_icon_path and os.path.exists(tags_icon_path):
+            pm = QPixmap(tags_icon_path).scaled(18, 18, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            tinted_pm = tint_pixmap(pm, QColor(theme.core_widgets_btntext))
+            self.setIcon(QIcon(tinted_pm))
+            self.setIconSize(QSize(18, 18))
+            
+        self.setStyleSheet(
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.core_pos_bg.hex1}, stop:0.8 {theme.core_pos_bg.hex2});"
+            f"color: {theme.core_widgets_btntext};"
+            f"border: 2px solid {theme.core_pos_border}; border-radius: 8px;"
+            f"outline: none;"
+        )
+        self.setHoverData(["border"], [theme.core_pos_border], [theme.core_pos_border_hover])
 
 class DeleteIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""

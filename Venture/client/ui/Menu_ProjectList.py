@@ -1,8 +1,8 @@
-import SettingsHandler, Themes, AnimationHandler, DummyList
-from ProjectClasses import Project, Task, Subtask, Tag, Status, Weight
+import Themes
+from DataModels import Project, Task, Subtask, Tag, Status, Weight
 from CustomWidgets import (
     HoverButton, RoundedScrollBar, SmoothGradientWidget,
-    EditIconButton, DeleteIconButton, ArchiveIconButton,
+    EditIconButton, TagsIconButton, ArchiveIconButton, DeleteIconButton,
     ProjectCardWidget, TaskCardWidget,
     get_resolved_icon_path, tint_pixmap, animate_progress_bar,
 )
@@ -10,213 +10,8 @@ from Modals import *
 from PyQt6.QtWidgets import *
 from PyQt6.QtGui import *
 from PyQt6.QtCore import *
-import sys, json, os, time, datetime, calendar, re, sqlite3
-
-dir_script = os.path.dirname(os.path.abspath(__file__))       # client/core
-client_dir = os.path.dirname(dir_script)                      # client
-data_dir = os.path.join(client_dir, "data")
-
-if not os.path.exists(data_dir):
-    os.makedirs(data_dir)
-
-projects_json_path = os.path.join(data_dir, "projects.json")
-
-# JSON Handling
-def load_projects_from_json():
-    """Loads projects from projects.json"""
-    if not os.path.exists(projects_json_path):
-        initial_projects = DummyList.get_initial_dummy_projects()
-        save_projects_to_json(initial_projects)
-        return initial_projects
-    
-    try:
-        with open(projects_json_path, "r", encoding="utf-8") as f:
-            raw_data = json.load(f)
-            projects = []
-            for item in raw_data:
-                tags = [
-                    Tag(
-                        item["projectID"], 
-                        t["tagID"], 
-                        t["name"], 
-                        t["desc"], 
-                        t.get("textcolour", "#ffffff"),
-                        t.get("bgcolour", t.get("colour", "#ff0000"))
-                    ) 
-                    for t in item.get("tags", [])
-                ]
-                
-                raw_status = item.get("status", "NOT_STARTED")
-                try:
-                    proj_status = Status[raw_status]
-                except KeyError:
-                    proj_status = Status.NOT_STARTED
-
-                tasks = []
-                for tk in item.get("tasks", []):
-                    if isinstance(tk, dict):
-                        subtasks_data = []
-                        for sub in tk.get("subtasks", []):
-                            if isinstance(sub, dict):
-                                sub_weight = sub.get("weight", "MEDIUM_PRIORITY")
-                                if isinstance(sub_weight, int):
-                                    try:
-                                        sub_weight = Weight(sub_weight)
-                                    except ValueError:
-                                        sub_weight = Weight.MEDIUM_PRIORITY
-                                elif isinstance(sub_weight, str):
-                                    try:
-                                        sub_weight = Weight[sub_weight]
-                                    except KeyError:
-                                        sub_weight = Weight.MEDIUM_PRIORITY
-
-                                subtasks_data.append(Subtask(
-                                    parentID=sub.get("parentID", tk.get("taskID", item["projectID"])),
-                                    subtaskID=sub.get("subtaskID", int(time.time())),
-                                    name=sub.get("name", ""),
-                                    desc=sub.get("desc", ""),
-                                    tags=sub.get("tags", []),
-                                    weight=sub_weight,
-                                    status=sub.get("status", False)
-                                ))
-                            else:
-                                subtasks_data.append(sub)
-
-                        t_obj = Task(
-                            parentID=tk.get("parentID", item["projectID"]),
-                            taskID=tk.get("taskID", int(time.time())),
-                            name=tk.get("name", ""),
-                            desc=tk.get("desc", ""),
-                            weight=tk.get("weight", Weight.MEDIUM_PRIORITY),
-                            status=tk.get("status", False),
-                            tags=tk.get("tags", []),
-                            subtasks=subtasks_data,
-                            progress=tk.get("progress", 0.0),
-                            deadline=tk.get("deadline", "No Deadline")
-                        )
-                        tasks.append(t_obj)
-                    else:
-                        tasks.append(tk)
-
-                proj = Project(
-                    projectID=item["projectID"],
-                    name=item["name"],
-                    desc=item["desc"],
-                    time_create=item["time_create"],
-                    time_elapsed=item.get("time_elapsed", "0d 0h 0m"),
-                    last_update=item["last_update"],
-                    tasks=tasks,
-                    tags=tags,
-                    icon=item["icon"],
-                    progress=item["progress"],
-                    deadline=item["deadline"],
-                    status=proj_status,
-                    time_start=item.get("time_start", "")
-                )
-                if proj.status == Status.IN_PROGRESS and not proj.time_start:
-                    proj.time_start = proj.time_create
-                proj.is_archived = item.get("is_archived", False)
-                projects.append(proj)
-            return projects
-    except (json.JSONDecodeError, IOError):
-        return DummyList.get_initial_dummy_projects()
-
-def save_projects_to_json(projects_list):
-    """Saves the given project objects list to projects.json."""
-    raw_data = []
-    for proj in projects_list:
-        tags_data = [
-            {
-                "tagID": t.tagID,
-                "name": t.name,
-                "desc": t.desc,
-                "textcolour": getattr(t, "textcolour", "#ffffff"),
-                "bgcolour": getattr(t, "bgcolour", "#ff0000")
-            } for t in proj.tags
-        ]
-        
-        tasks_data = []
-        for tk in proj.tasks:
-            if isinstance(tk, Task):
-                weight_val = tk.weight.name if isinstance(tk.weight, Weight) else str(tk.weight)
-                
-                subtasks_data = []
-                for sub in tk.subtasks:
-                    if isinstance(sub, Subtask):
-                        sub_weight_val = sub.weight.name if isinstance(sub.weight, Weight) else str(sub.weight)
-                        subtasks_data.append({
-                            "parentID": sub.parentID,
-                            "subtaskID": sub.subtaskID,
-                            "name": sub.name,
-                            "desc": sub.desc,
-                            "tags": sub.tags,
-                            "weight": sub_weight_val,
-                            "status": sub.status
-                        })
-                    elif isinstance(sub, dict):
-                        subtasks_data.append(sub)
-
-                tasks_data.append({
-                    "parentID": tk.parentID,
-                    "taskID": tk.taskID,
-                    "name": tk.name,
-                    "desc": tk.desc,
-                    "weight": weight_val,
-                    "status": tk.status,
-                    "tags": tk.tags,
-                    "subtasks": subtasks_data,
-                    "progress": tk.progress,
-                    "deadline": getattr(tk, "deadline", "No Deadline")
-                })
-            else:
-                tasks_data.append(tk)
-
-        raw_data.append({
-            "projectID": proj.projectID,
-            "name": proj.name,
-            "desc": proj.desc,
-            "time_create": proj.time_create,
-            "time_elapsed": getattr(proj, "time_elapsed", "0d 0h 0m"),
-            "time_start": getattr(proj, "time_start", ""),
-            "last_update": proj.last_update,
-            "tasks": tasks_data,
-            "tags": tags_data,
-            "icon": proj.icon,
-            "progress": proj.progress,
-            "deadline": proj.deadline,
-            "status": proj.status.name if isinstance(proj.status, Status) else "NOT_STARTED",
-            "is_archived": getattr(proj, "is_archived", False)
-        })
-    
-    try:
-        with open(projects_json_path, "w", encoding="utf-8") as f:
-            json.dump(raw_data, f, indent=4)
-    except IOError as e:
-        print(f"Error saving projects: {e}")
-
-# Helper Funcs
-def parse_deadline_to_readable(deadline_str):
-    """Converts ISO or legacy deadline strings into a readable format like 'Feb 15 2027'."""
-    if not deadline_str or deadline_str == "No Deadline":
-        return "No Deadline"
-    try:
-        dt = datetime.date.fromisoformat(deadline_str)
-        return dt.strftime("%b %d %Y")
-    except ValueError:
-        pass
-    try:
-        dt = datetime.datetime.strptime(deadline_str, "%b %d %Y").date()
-        return dt.strftime("%b %d %Y")
-    except ValueError:
-        pass
-    try:
-        parts = deadline_str.split('/')
-        if len(parts) == 3:
-            dt = datetime.date(int(parts[2]), int(parts[1]), int(parts[0]))
-            return dt.strftime("%b %d %Y")
-    except Exception:
-        pass
-    return deadline_str
+from JSONHandler import load_projects_from_json, save_projects_to_json ,parse_deadline_to_readable
+import os, time, datetime, calendar
 
 # Project Displays
 class ProjectDetailPage(QWidget):
@@ -244,18 +39,20 @@ class ProjectDetailPage(QWidget):
         
         pageLayout = QVBoxLayout(self.viewContainer)
         pageLayout.setContentsMargins(30, 30, 30, 30)
-        pageLayout.setSpacing(20)
+        pageLayout.setSpacing(10)
 
         headerWidget = QWidget()
+        headerWidget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         headerWidget.setStyleSheet(
             f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
             f"border: 3px solid {self.theme.core_widgets_border}; border-radius: 15px;"
         )
         headerLayout = QVBoxLayout(headerWidget)
-        headerLayout.setContentsMargins(20, 20, 20, 20)
+        headerLayout.setContentsMargins(20, 16, 20, 16)
+        headerLayout.setSpacing(12)
 
         headerDetailsLayout = QHBoxLayout()
-        headerDetailsLayout.setSpacing(15)
+        headerDetailsLayout.setSpacing(20)
 
         self.headerIcon = QLabel(headerWidget)
         self.headerIcon.setStyleSheet("background: transparent; border: none;")
@@ -282,6 +79,7 @@ class ProjectDetailPage(QWidget):
         
         self.titleLbl = QLabel(self.project.name)
         self.titleLbl.setFont(QFont(self.activeFont, 22, QFont.Weight.Bold))
+        self.titleLbl.setWordWrap(True)
         self.titleLbl.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; border: none; background: transparent;")
         
         self.descLbl = QLabel(self.project.desc)
@@ -300,28 +98,36 @@ class ProjectDetailPage(QWidget):
         textColLayout.addWidget(self.deadlineLabel)
         headerDetailsLayout.addWidget(self.headerIcon)
         headerDetailsLayout.addLayout(textColLayout, 1)
+        headerLayout.addLayout(headerDetailsLayout, 1)
 
-        # Edit & Delete Buttons
-        headerBtnLayout = QVBoxLayout()
+        # Project Action Buttons
+        headerBtnLayout = QGridLayout()
         headerBtnLayout.setSpacing(8)
+        headerBtnLayout.setContentsMargins(0,0,0,0)
+        headerBtnLayout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        headerBtnLayout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         btnEdit = EditIconButton(parent=headerWidget, animator=self.controller.animator)
         btnEdit.setFixedSize(36, 36)
         btnEdit.clicked.connect(self.editProjectPrompt)
 
-        btnDelete = DeleteIconButton(parent=headerWidget, animator=self.controller.animator)
-        btnDelete.setFixedSize(36, 36)
-        btnDelete.clicked.connect(self.deleteProjectPrompt)
+        btnTags = TagsIconButton(parent=headerWidget, animator=self.controller.animator)
+        btnTags.setFixedSize(36, 36)
+        btnTags.clicked.connect(self.archiveProjectPrompt)
 
         btnArchive = ArchiveIconButton(parent=headerWidget, animator=self.controller.animator)
         btnArchive.setFixedSize(36, 36)
         btnArchive.clicked.connect(self.archiveProjectPrompt)
 
-        headerBtnLayout.addWidget(btnEdit)
-        headerBtnLayout.addWidget(btnArchive)
-        headerBtnLayout.addWidget(btnDelete)
-        headerDetailsLayout.addLayout(headerBtnLayout)
-        headerLayout.addLayout(headerDetailsLayout)
+        btnDelete = DeleteIconButton(parent=headerWidget, animator=self.controller.animator)
+        btnDelete.setFixedSize(36, 36)
+        btnDelete.clicked.connect(self.deleteProjectPrompt)
+
+        headerBtnLayout.addWidget(btnEdit, 0, 0)
+        headerBtnLayout.addWidget(btnTags, 0, 1)
+        headerBtnLayout.addWidget(btnArchive, 1, 0)
+        headerBtnLayout.addWidget(btnDelete, 1, 1)
+        headerDetailsLayout.addItem(headerBtnLayout)
         pageLayout.addWidget(headerWidget)
 
         # Progress Details
@@ -355,7 +161,8 @@ class ProjectDetailPage(QWidget):
         
         progDetails.addWidget(self.headerPercentLabel)
         progDetails.addWidget(self.headerProgBar)
-        headerLayout.addLayout(progDetails)
+        headerLayout.addLayout(progDetails, 1)
+        headerLayout.addStretch()
 
         # Project Tasks Label & Button
         tasksHeaderRow = QHBoxLayout()
@@ -633,6 +440,20 @@ class ProjectDetailPage(QWidget):
 
         readable_deadline = parse_deadline_to_readable(deadline)
         self.deadlineLabel.setText(f"Deadline: {readable_deadline}")
+
+    def TagsPrompt(self):
+        self.controller.is_modal_active = True
+        AddTagsOverlay(
+            parent=self.controller.stackedWidget,
+            animator=self.controller.animator,
+            activeFont=self.activeFont,
+            selected_card=self.project,
+            on_save_callback=self.onTagsEdited,
+            controller=self.controller
+        )
+
+    def onTagsEdited(self):
+        pass
 
     def archiveProjectPrompt(self):
         self.controller.is_modal_active = True

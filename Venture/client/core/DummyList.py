@@ -1,127 +1,176 @@
-import datetime, os
-import ProjectClasses
-
-# Path setup for client assets
-dir_script = os.path.dirname(os.path.abspath(__file__))       # client/core
-client_dir = os.path.dirname(dir_script)                      # client
-root_dir = os.path.dirname(client_dir)                        # Venture root
-dir_icons = os.path.join(root_dir, "assets", "icons")
-
-testIcon1 = os.path.join(dir_icons, "icon_sidebar_main.png") 
-testIcon2 = os.path.join(dir_icons, "icon_sidebar_settings.png")
-testIcon3 = os.path.join(dir_icons, "icon_sidebar_tags.png")
+import datetime
+import DataModels
 
 now = datetime.datetime.now().isoformat()
 
 read = True
 # read = False
 
+
 def get_initial_dummy_projects():
     """Pure initial sample data generator"""
-    if read == False:
+    if read is False:
         return
 
     return [
-        ProjectClasses.Project(
-            projectID=1234,
-            name="Venture Testing",
-            desc="Dummy Info",
-            time_create=now,
+        DataModels.Project(
+            projectID=1794213550,
+            name="Test",
+            desc="Fix monitor",
+            time_create="2026-11-10T19:41:14.345371",
             time_elapsed="0d 0h 0m",
-            last_update=now,
+            last_update="2026-11-29T03:33:41.446302",
             tasks=[],
-            tags=[
-                ProjectClasses.Tag(1234, 987, "Trial", " ", "#ffffff", "#ff0000"),
-                ProjectClasses.Tag(1234, 986, "Issue", " ", "#ffffff", "#00ff00"),
-                ProjectClasses.Tag(1234, 985, "To-do", " ", "#ffffff", "#0000ff"), 
-            ],
-            icon=testIcon1,
-            progress=75,
-            deadline="2025-12-31"
+            tags=[],
+            icon="icon_selectable_tech_monitor.png",
+            progress=0.0,
+            deadline="2026-12-31",
+            status=DataModels.Status.NOT_STARTED,
+            time_start="",
         ),
-        ProjectClasses.Project(
-            projectID=2345,
-            name="Still Testing",
-            desc="The quick brown dog jumped over the lazy dog.",
-            time_create=now,
-            time_elapsed="0d 0h 0m",
-            last_update=now,
-            tasks=[],
-            tags=[
-                ProjectClasses.Tag(1234, 987, "Trial", " ", "#ffffff", "#ff0000"),
-                ProjectClasses.Tag(1234, 986, "Issue", " ", "#ffffff", "#00ff00"),
-                ProjectClasses.Tag(1234, 985, "To-do", " ", "#ffffff", "#0000ff"), 
+        DataModels.Project(
+            projectID=1794233175,
+            name="NEW PROJECT prompt",
+            desc='All functionality to being able to create a new project, including setting a deadline, icon, & tags. Remove the "tasks" field.',
+            time_create="2026-11-10T19:41:14.347301",
+            time_elapsed="19d 5h 48m",
+            last_update="2026-11-09T22:06:15.583299",
+            tasks=[
+                DataModels.Task(
+                    parentID=1794233175,
+                    taskID=1794496073,
+                    name="Trial Task",
+                    desc="",
+                    weight=DataModels.Weight.MEDIUM_PRIORITY,
+                    status=False,
+                    tags=[],
+                    subtasks=[],
+                    progress=0.0,
+                    deadline="16/11/2026",
+                ),
+                DataModels.Task(
+                    parentID=1794233175,
+                    taskID=1794496095,
+                    name="Task 2",
+                    desc="",
+                    weight=DataModels.Weight.MEDIUM_PRIORITY,
+                    status=True,
+                    tags=[],
+                    subtasks=[
+                        DataModels.Subtask(
+                            parentID=1794496095,
+                            subtaskID=1794559340,
+                            name="Subtask 2.2",
+                            desc="",
+                            tags=[],
+                            weight=DataModels.Weight.LOW_PRIORITY,
+                            status=True,
+                        ),
+                        DataModels.Subtask(
+                            parentID=1794496095,
+                            subtaskID=1794580600,
+                            name="Subtask 2.1",
+                            desc="",
+                            tags=[],
+                            weight=DataModels.Weight.MEDIUM_PRIORITY,
+                            status=True,
+                        ),
+                    ],
+                    progress=100.0,
+                    deadline="19/11/2026",
+                ),
+                DataModels.Task(
+                    parentID=1794233175,
+                    taskID=1794580618,
+                    name="Another Trial",
+                    desc="",
+                    weight=DataModels.Weight.HIGH_PRIORITY,
+                    status=True,
+                    tags=[],
+                    subtasks=[],
+                    progress=100.0,
+                    deadline="13/11/2026",
+                ),
             ],
-            icon=testIcon2,
-            progress=37,
-            deadline="2025-12-31"
+            tags=[],
+            icon=r"c:\Coding\Mixed\Venture-TaskManager-Desktop\Venture\assets\icons\core\icon_settings_anim.png",
+            progress=71.42857142857143,
+            deadline="2026-12-31",
+            status=DataModels.Status.IN_PROGRESS,
+            time_start="2026-11-10T19:41:14.347301",
         ),
-        ProjectClasses.Project(
-            projectID=3456,
-            name="Even More Testing",
-            desc="It was me, Barry! I reversed the text in the previous entry to throw you for a loop.",
-            time_create=now,
+        DataModels.Project(
+            projectID=1794238807,
+            name="Idempotency Check",
+            desc="Trial",
+            time_create="2026-11-10T19:41:14.348216",
             time_elapsed="0d 0h 0m",
-            last_update=now,
+            last_update="2026-11-09T23:40:07.822991",
             tasks=[],
-            tags=[
-                ProjectClasses.Tag(1234, 987, "Trial", " ", "#ffffff", "#ff0000"),
-                ProjectClasses.Tag(1234, 986, "Issue", " ", "#ffffff", "#00ff00"),
-                ProjectClasses.Tag(1234, 985, "To-do", " ", "#ffffff", "#0000ff"), 
-            ],
-            icon=testIcon3,
-            progress=75,
-            deadline="2025-12-31"
+            tags=[],
+            icon=r"c:\Coding\Mixed\Venture-TaskManager-Desktop\Venture\assets\icons\core\icon_settings_anim.png",
+            progress=100.0,
+            deadline="2026-12-31",
+            status=DataModels.Status.FINISHED,
+            time_start="",
         ),
-        ProjectClasses.Project(
-            projectID=4567,
-            name="Fix this app",
-            desc="Dummy Info",
-            time_create=now,
-            time_elapsed="0d 0h 0m",
-            last_update=now,
-            tasks=[],
-            tags=[
-                ProjectClasses.Tag(1234, 987, "Trial", " ", "#ffffff", "#ff0000"),
-                ProjectClasses.Tag(1234, 986, "Issue", " ", "#ffffff", "#00ff00"),
-                ProjectClasses.Tag(1234, 985, "To-do", " ", "#ffffff", "#0000ff"), 
+        DataModels.Project(
+            projectID=1794325082,
+            name="Character Testing for Super Long Names & Descriptions Because We Must Do This",
+            desc="Hey gamers, I’m Yuna Lee AND IM HANA SONG! And together we’ll be hosting My Meka Mania You may know Meka Squad as top competitors But this time we’ll be turning the tables and competing against each other! EACH OTHER?! Oh you heard right~ Players will vote between all five Meka Squad Members to see who’s this year’s top Meka talent And for the record, I’m not losing to anyone, not even you Hana! Hah! We’ll see about that! I know I’m not going down easy , but neither will King, Casino, or OVERLOOORDD Just the way I like it~ Well players, get voting! GAME ON!",
+            time_create="2026-11-10T23:38:02.253248",
+            time_elapsed="19d 1h 19m",
+            last_update="2026-11-29T03:36:38.594625",
+            tasks=[
+                DataModels.Task(
+                    parentID=1794325082,
+                    taskID=1794766443,
+                    name="Resetting",
+                    desc="",
+                    weight=DataModels.Weight.LOW_PRIORITY,
+                    status=True,
+                    tags=[],
+                    subtasks=[
+                        DataModels.Subtask(
+                            parentID=1794766443,
+                            subtaskID=1794766451,
+                            name="Trying something",
+                            desc="",
+                            tags=[],
+                            weight=DataModels.Weight.LOW_PRIORITY,
+                            status=True,
+                        ),
+                        DataModels.Subtask(
+                            parentID=1794766443,
+                            subtaskID=1794766471,
+                            name="Higher",
+                            desc="",
+                            tags=[],
+                            weight=DataModels.Weight.MEDIUM_PRIORITY,
+                            status=True,
+                        ),
+                    ],
+                    progress=100.0,
+                    deadline="2027-01-01",
+                ),
+                DataModels.Task(
+                    parentID=1794325082,
+                    taskID=1794766463,
+                    name="This too",
+                    desc="",
+                    weight=DataModels.Weight.LOW_PRIORITY,
+                    status=True,
+                    tags=[],
+                    subtasks=[],
+                    progress=100.0,
+                    deadline="2027-01-01",
+                ),
             ],
-            icon=testIcon1,
-            progress=75,
-            deadline="2025-12-31"
+            tags=[],
+            icon="icon_selectable_tech_controller.png",
+            progress=100.0,
+            deadline="2026-12-13",
+            status=DataModels.Status.FINISHED,
+            time_start="2026-11-10T23:38:02.253248",
         ),
-        ProjectClasses.Project(
-            projectID=5678,
-            name="Just do it",
-            desc="The quick brown dog jumped over the lazy dog.",
-            time_create=now,
-            time_elapsed="0d 0h 0m",
-            last_update=now,
-            tasks=[],
-            tags=[
-                ProjectClasses.Tag(1234, 987, "Trial", " ", "#ffffff", "#ff0000"),
-                ProjectClasses.Tag(1234, 986, "Issue", " ", "#ffffff", "#00ff00"),
-                ProjectClasses.Tag(1234, 985, "To-do", " ", "#ffffff", "#0000ff"), 
-            ],
-            icon=testIcon2,
-            progress=37,
-            deadline="2025-12-31"
-        ),
-        ProjectClasses.Project(
-            projectID=6789,
-            name="Crazy? I was crazy once.",
-            desc="Crazy? I was crazy once. They locked me in a room. A rubber room! A rubber room with rats, and rats make me crazy.",
-            time_create=now,
-            time_elapsed="0d 0h 0m",
-            last_update=now,
-            tasks=[],
-            tags=[
-                ProjectClasses.Tag(1234, 987, "Trial", " ", "#ffffff", "#ff0000"),
-                ProjectClasses.Tag(1234, 986, "Issue", " ", "#ffffff", "#00ff00"),
-                ProjectClasses.Tag(1234, 985, "To-do", " ", "#ffffff", "#0000ff"), 
-            ],
-            icon=testIcon3,
-            progress=75,
-            deadline="2025-12-31"
-        )
     ]

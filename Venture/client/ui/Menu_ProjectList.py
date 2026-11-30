@@ -7,9 +7,13 @@ from CustomWidgets import (
     get_resolved_icon_path, tint_pixmap, animate_progress_bar,
 )
 from Modals import *
-from PyQt6.QtWidgets import *
-from PyQt6.QtGui import *
-from PyQt6.QtCore import *
+from PyQt6.QtCore import Qt, QObject, QEvent, QPoint, QVariantAnimation, QSize, QTimer
+from PyQt6.QtWidgets import (
+    QFrame, QWidget, QLabel, QMenu,
+    QSizePolicy, QLayout, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QProgressBar, QScrollArea, QScroller
+)
+from PyQt6.QtGui import QAction, QColor, QPixmap, QFont, QIcon
 from JSONHandler import load_projects_from_json, save_projects_to_json ,parse_deadline_to_readable
 import os, time, datetime, calendar
 
@@ -190,12 +194,12 @@ class ProjectDetailPage(QWidget):
 
         # Project Tasks Label & Button
         # TODO: if hints are off, do not create this label
-        tasksHint = QLabel("Click a Task / Subtask to mark it as done")
-        tasksHint.setObjectName("HINT_tasksHint")
-        tasksHint.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
-        tasksHint.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
-        tasksHeaderRow.addStretch()
-        tasksHeaderRow.addWidget(tasksHint)
+        # tasksHint = QLabel("Click a Task / Subtask to mark it as done")
+        # tasksHint.setObjectName("HINT_tasksHint")
+        # tasksHint.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
+        # tasksHint.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+        # tasksHeaderRow.addStretch()
+        # tasksHeaderRow.addWidget(tasksHint)
 
         # Task List Container with custom styling & custom scrollbar inside darkened box
         tasksContainerWidget = QWidget(self)
@@ -388,7 +392,7 @@ class ProjectDetailPage(QWidget):
             parent=self.controller.stackedWidget,
             animator=self.controller.animator,
             activeFont=self.activeFont,
-            project_instance=self.project,
+            project=self.project,
             on_save_callback=self.onProjectEdited,
             controller=self.controller
         )
@@ -680,6 +684,7 @@ class ProjectListPage(QWidget):
         self.populateGrid()
 
     def populateGrid(self):
+        """Populate the Project List with cards"""
         while self.projectsGrid.count():
             item = self.projectsGrid.takeAt(0)
             if item.widget():
@@ -695,16 +700,28 @@ class ProjectListPage(QWidget):
         for i in range(max_cols):
             self.projectsGrid.setColumnStretch(i, 1)
 
-        if self.saved_projects:
-            row, col = 0, 0
-            for project in self.saved_projects:
+        if not self.saved_projects:
+            self.emptyProjectsList()
+            return
+
+        self._render_generation = getattr(self, "_render_generation", 0) + 1
+        gen = self._render_generation
+        batch_size = 12
+
+        def render_chunk(start_idx=0, row=0, col=0):
+            if gen != getattr(self, "_render_generation", 0):
+                return
+
+            end_idx = min(start_idx + batch_size, len(self.saved_projects))
+            for idx in range(start_idx, end_idx):
+                project = self.saved_projects[idx]
                 project.controller_ref = self.controller
                 projectWidget = ProjectCardWidget(project, self.scrollContentWidget)
-                
+
                 projectWidget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
                 projectWidget.setMinimumWidth(260)
                 projectWidget.setMaximumWidth(16777215)
-                
+
                 if hasattr(projectWidget, 'contentWidget'):
                     projectWidget.contentWidget.installEventFilter(self)
 
@@ -714,32 +731,34 @@ class ProjectListPage(QWidget):
                     col = 0
                     row += 1
 
-            if col > 0:
+            if end_idx < len(self.saved_projects):
+                QTimer.singleShot(200, lambda s=end_idx, r=row, c=col: render_chunk(s, r, c))
+            elif col > 0:
                 for c in range(col, max_cols):
                     dummy = QWidget()
                     dummy.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
                     dummy.setStyleSheet("background: transparent; border: none;")
                     self.projectsGrid.addWidget(dummy, row, c)
-        else:
-            self.emptyProjectsList()
 
-    def eventFilter(self, obj: QObject, event):
-        if self.controller.is_modal_active:
-            return True
+        render_chunk(0, 0, 0)
 
-        if isinstance(obj, QWidget) and obj.objectName() == "projectContentWidget":
-            proj_inst = getattr(obj, 'project_instance', None)
-            if proj_inst:
-                theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
-                b_col = getattr(proj_inst, 'bordercol', QColor(f"{theme.project_border}")).name()
-                hl_col = getattr(proj_inst, 'borderHLcol', QColor(f"{theme.project_border_hover}")).name()
-                if event.type() == QEvent.Type.Enter:
-                    self.animator.animateOnHover(obj, ["border"], [b_col], [hl_col])
-                    return True
-                elif event.type() == QEvent.Type.Leave:
-                    self.animator.animateOnHover(obj, ["border"], [hl_col], [b_col])
-                    return True
-        return super().eventFilter(obj, event)
+    # def eventFilter(self, obj: QObject, event):
+    #     if self.controller.is_modal_active:
+    #         return True
+
+    #     if isinstance(obj, QWidget) and obj.objectName() == "projectContentWidget":
+    #         proj_inst = getattr(obj, 'project', None)
+    #         if proj_inst:
+    #             theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
+    #             b_col = getattr(proj_inst, 'bordercol', QColor(f"{theme.project_border}")).name()
+    #             hl_col = getattr(proj_inst, 'borderHLcol', QColor(f"{theme.project_border_hover}")).name()
+    #             if event.type() == QEvent.Type.Enter:
+    #                 self.animator.animateOnHover(obj, ["border"], [b_col], [hl_col])
+    #                 return True
+    #             elif event.type() == QEvent.Type.Leave:
+    #                 self.animator.animateOnHover(obj, ["border"], [hl_col], [b_col])
+    #                 return True
+    #     return super().eventFilter(obj, event)
 
     def emptyProjectsList(self):
         self.emptyProjectsAlert = QLabel("You currently have no projects.\nClick 'NEW PROJECT' above to start one", self)

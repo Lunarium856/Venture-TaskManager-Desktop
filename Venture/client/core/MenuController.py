@@ -11,7 +11,7 @@ sys.path.append(os.path.join(client_dir, 'core'))
 sys.path.append(os.path.join(client_dir, 'data'))
 
 import AnimationHandler, SettingsHandler, Menu_ProjectList, Menu_About, Menu_Archive, Menu_Calendar, Menu_Tags, Menu_Settings, Themes, DummyList
-from CustomWidgets import CustomStackedWidget, ToastNotification
+from CustomWidgets import CustomStackedWidget, ToastNotification, TooltipInterceptor
 from PyQt6.QtCore import Qt, QCoreApplication, QSize, QTimer, QObject, QEvent
 from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel, QWidget, QVBoxLayout, QHBoxLayout, QPushButton
 from PyQt6.QtGui import QIcon, QColor, QFont, QFontDatabase, QBrush, QPalette, QLinearGradient
@@ -83,6 +83,12 @@ class MainController(QMainWindow):
         
         self.activeMagFont = self.font_Mag if self.font_Mag else self.font_FAILSAFE
         self.activeJetFamFont = self.font_JetFam if self.font_JetFam else self.font_FAILSAFE
+
+        # Event Interceptors
+        app = QApplication.instance()
+        if app is not None:
+            self.tooltip_interceptor = TooltipInterceptor(self, parent=self)
+            app.installEventFilter(self.tooltip_interceptor)
 
         # View Handler Construction
         self.masterWidget = QWidget(self)

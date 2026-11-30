@@ -1,11 +1,10 @@
-from PyQt6.QtCore import * 
+from PyQt6.QtCore import Qt, QEvent, QTimer, QPoint, QRect
 from PyQt6.QtWidgets import (
     QFrame, QWidget, QLabel, QStyle, 
     QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
     QTextEdit, QLineEdit, QComboBox, QMessageBox,
     QGraphicsOpacityEffect
 )
-from PyQt6.QtCore import Qt, QEvent, QTimer
 from PyQt6.QtGui import QFont
 from DataModels import Weight
 from typing import Optional
@@ -439,18 +438,18 @@ class CreateProjectOverlay(QWidget):
 
 class EditProjectOverlay(CreateProjectOverlay):
     """Modal for editing project name, deadline, and description"""
-    def __init__(self, parent=None, animator=None, activeFont=None, project_instance=None, on_save_callback=None, controller=None):
-        self.project_instance = project_instance
+    def __init__(self, parent=None, animator=None, activeFont=None, project=None, on_save_callback=None, controller=None):
+        self.project = project
         self.on_save_callback = on_save_callback
         super().__init__(parent=parent, animator=animator, activeFont=activeFont, on_create_callback=None, controller=controller)
         
-        if self.project_instance:
-            self.nameInput.setText(self.project_instance.name)
-            self.descInput.setPlainText(self.project_instance.desc)
-            if hasattr(self.project_instance, 'deadline') and self.project_instance.deadline:
-                self.set_initial_date(self.project_instance.deadline)
-            if getattr(self.project_instance, 'icon', None):
-                self.selected_icon = self.project_instance.icon
+        if self.project:
+            self.nameInput.setText(self.project.name)
+            self.descInput.setPlainText(self.project.desc)
+            if hasattr(self.project, 'deadline') and self.project.deadline:
+                self.set_initial_date(self.project.deadline)
+            if getattr(self.project, 'icon', None):
+                self.selected_icon = self.project.icon
                 if isinstance(self.selected_icon, str):
                     stem = os.path.splitext(os.path.basename(self.selected_icon))[0]
                     parts = stem.split("_")
@@ -488,12 +487,12 @@ class AddTagsOverlay(CreateProjectOverlay):
         if not self.selected_card:
             return
         
-        self.nameInput.setText(self.project_instance.name)
-        self.descInput.setPlainText(self.project_instance.desc)
-        if hasattr(self.project_instance, 'deadline') and self.project_instance.deadline:
-            self.set_initial_date(self.project_instance.deadline)
-        if getattr(self.project_instance, 'icon', None):
-            self.selected_icon = self.project_instance.icon
+        self.nameInput.setText(self.project.name)
+        self.descInput.setPlainText(self.project.desc)
+        if hasattr(self.project, 'deadline') and self.project.deadline:
+            self.set_initial_date(self.project.deadline)
+        if getattr(self.project, 'icon', None):
+            self.selected_icon = self.project.icon
             if isinstance(self.selected_icon, str):
                 stem = os.path.splitext(os.path.basename(self.selected_icon))[0]
                 parts = stem.split("_")
@@ -883,17 +882,17 @@ class CreateTaskOverlay(QWidget):
 
 class EditTaskOverlay(CreateTaskOverlay):
     """Modal for editing task name, deadline, and priority"""
-    def __init__(self, parent=None, animator=None, activeFont=None, title="EDIT TASK", is_subtask=False, task_instance=None, on_save_callback=None, controller=None):
-        self.task_instance = task_instance
+    def __init__(self, parent=None, animator=None, activeFont=None, title="EDIT TASK", is_subtask=False, task=None, on_save_callback=None, controller=None):
+        self.task = task
         self.on_save_callback = on_save_callback
         super().__init__(parent=parent, animator=animator, activeFont=activeFont, title=title, is_subtask=is_subtask, on_create_callback=None, controller=controller)
         
-        if self.task_instance:
-            self.nameInput.setText(self.task_instance.name)
-            if hasattr(self.task_instance, 'deadline') and self.task_instance.deadline:
-                self.set_initial_date(self.task_instance.deadline)
-            if hasattr(self.task_instance, 'weight') and isinstance(self.task_instance.weight, Weight):
-                index = self.weightInput.findText(self.task_instance.weight.name)
+        if self.task:
+            self.nameInput.setText(self.task.name)
+            if hasattr(self.task, 'deadline') and self.task.deadline:
+                self.set_initial_date(self.task.deadline)
+            if hasattr(self.task, 'weight') and isinstance(self.task.weight, Weight):
+                index = self.weightInput.findText(self.task.weight.name)
                 if index >= 0:
                     self.weightInput.setCurrentIndex(index)
         self.btnCreate.setText("SAVE")

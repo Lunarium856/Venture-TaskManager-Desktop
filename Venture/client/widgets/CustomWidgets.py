@@ -1,16 +1,16 @@
-from PyQt6.QtCore import Qt, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QPropertyAnimation, QRect, QEasingCurve, QSize, QTimer
+from PyQt6.QtCore import Qt, QObject, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QPropertyAnimation, QRect, QEasingCurve, QSize, QTimer
 from PyQt6.QtWidgets import (
-    QFrame, QWidget, QLabel, QPushButton, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
+    QApplication, QFrame, QWidget, QLabel, QPushButton, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
     QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QProgressBar, QCheckBox, QGraphicsOpacityEffect, QScrollArea
+    QProgressBar, QCheckBox, QGraphicsOpacityEffect, QScrollArea, QWhatsThis
 )
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap, QFont, QIcon, QLinearGradient, QPainterPath
 from typing import Optional
 from DataModels import Subtask, Weight
-from JSONHandler import parse_deadline_to_readable
+from JSONHandler import parse_deadline_to_readable, parse_project_deadline
 from pathlib import Path
 import Protocols, Themes
-import os, time, re
+import os, time, datetime, re
 
 # Helper Funcs
 def get_resolved_icon_path(icon_str: str) -> str:
@@ -103,12 +103,13 @@ def animate_progress_bar(prog_bar, target_value, duration=300):
 # Data Cards
 class ProjectCardWidget(QWidget):
     """Custom widget for Project Cards"""
-    def __init__(self, project_instance, parent=None):
+    def __init__(self, project, parent=None):
         super().__init__(parent)
-        self.project_instance = project_instance
-        self.controller: Optional[Protocols.AppHost] = getattr(project_instance, "controller_ref", None)
-        self.base_max_len_name = getattr(project_instance, 'maxLenName', 25)
-        self.base_max_len_desc = getattr(project_instance, 'maxLenDesc', 218)
+        self.project = project
+        self.controller: Optional[Protocols.AppHost] = getattr(project, "controller_ref", None)
+        self.animator = getattr(self.controller, "animator", None) if self.controller else None
+        self.base_max_len_name = getattr(project, 'maxLenName', 25)
+        self.base_max_len_desc = getattr(project, 'maxLenDesc', 218)
         self.max_observed_width_name = None
         self.max_observed_width_desc = None
         self.nameLabel = None
@@ -118,6 +119,7 @@ class ProjectCardWidget(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMinimumWidth(300)
         self.setMaximumWidth(16777215)
+        self.setToolTip("Open Project Details")
         
         self.setup_ui()
 
@@ -131,10 +133,11 @@ class ProjectCardWidget(QWidget):
 
         projectContentWidget = QWidget(self)
         projectContentWidget.setObjectName("projectContentWidget")
-        projectContentWidget.project_instance = self.project_instance
+        projectContentWidget.project = self.project
         projectContentWidget.setMinimumHeight(250)
         projectContentWidget.setCursor(Qt.CursorShape.PointingHandCursor)
-        projectContentWidget.mousePressEvent = lambda event: self.project_instance.projectClicked()
+        projectContentWidget.mousePressEvent = lambda event: self.project.projectClicked()
+        projectContentWidget.installEventFilter(self)
 
         widgetLayout.addWidget(projectContentWidget)
 
@@ -153,35 +156,44 @@ class ProjectCardWidget(QWidget):
         topHeaderLayout.setSpacing(8)
 
         iconLabel = QLabel("", projectContentWidget)
-        resolved_icon = get_resolved_icon_path(self.project_instance.icon if self.project_instance.icon else get_resolved_icon_path("icon_settings_anim.png"))
+        resolved_icon = get_resolved_icon_path(self.project.icon if self.project.icon else get_resolved_icon_path("icon_settings_anim.png"))
         if resolved_icon:
             pixmap = QPixmap(resolved_icon)
             scaledPM = pixmap.scaled(QSize(32, 32), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
             tintedPM = tint_pixmap(scaledPM, QColor(theme.project_text))
             iconLabel.setPixmap(tintedPM)
-        elif isinstance(self.project_instance.icon, QIcon):
-            pixmap = self.project_instance.icon.pixmap(QSize(32, 32))
+        elif isinstance(self.project.icon, QIcon):
+            pixmap = self.project.icon.pixmap(QSize(32, 32))
             tintedPM = tint_pixmap(pixmap, QColor(theme.project_text))
             iconLabel.setPixmap(tintedPM)
         iconLabel.setStyleSheet("background: transparent; border: none;")
 
-        self.nameLabel = QLabel(self.project_instance.display_name, projectContentWidget)
+        self.nameLabel = QLabel(self.project.display_name, projectContentWidget)
         self.nameLabel.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
         self.nameLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
 
-        self.descLabel = QLabel(self.project_instance.display_desc, projectContentWidget)
+        self.descLabel = QLabel(self.project.display_desc, projectContentWidget)
         self.descLabel.setFont(QFont(activeFont, 10))
         self.descLabel.setWordWrap(True)
         self.descLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
+
+        self.deadlineLabel = QLabel(f"Deadline: {parse_deadline_to_readable(self.project.deadline)}", projectContentWidget)
+        self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
+        deadline = parse_project_deadline(self.project.deadline)
+        today = datetime.date.today()
+        self.setStyleSheet(
+            f"color: {theme.core_widgets_gentext if deadline > today else theme.core_neg_bg.hex1};"
+            "background: transparent; border: none; outline: none;"
+        )
 
         topHeaderLayout.addWidget(iconLabel)
         topHeaderLayout.addWidget(self.nameLabel, 1)
 
         # Status row, contains status badge & elapsed time
         statusRowWidget = QWidget(self)
-        if self.project_instance.status.value == 1:
+        if self.project.status.value == 1:
             statusRowColour = [QColor(theme.core_neg_bg.hex1), QColor(theme.core_neg_bg.hex2)]
-        elif self.project_instance.status.value == 2:
+        elif self.project.status.value == 2:
             statusRowColour = [QColor(theme.core_pos_bg.hex1), QColor(theme.core_pos_bg.hex2)]
         else:
             statusRowColour = [QColor(theme.core_tertiary_bg.hex1), QColor(theme.core_tertiary_bg.hex2)]
@@ -190,7 +202,7 @@ class ProjectCardWidget(QWidget):
             f"border: none; border-radius: 8px; padding: 0px;"
         )
         
-        statusBadge = QLabel(self.project_instance.status.name.replace("_", " "), statusRowWidget)
+        statusBadge = QLabel(self.project.status.name.replace("_", " "), statusRowWidget)
         statusBadge.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
         statusBadge.setStyleSheet(
             f"color: {theme.core_widgets_gentext};"
@@ -199,7 +211,7 @@ class ProjectCardWidget(QWidget):
             f"border-radius: 8px; padding: 2px;"
         )
         
-        elapsed_time_label = QLabel(self.project_instance.time_elapsed, statusRowWidget)
+        elapsed_time_label = QLabel(self.project.time_elapsed, statusRowWidget)
         elapsed_time_label.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
         elapsed_time_label.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none; padding: 2px;")
 
@@ -214,7 +226,7 @@ class ProjectCardWidget(QWidget):
         progBar = QProgressBar(projectContentWidget)
         progBar.setRange(0, 100)
         try:
-            safe_progress = int(self.project_instance.progress)
+            safe_progress = int(self.project.progress)
         except (ValueError, TypeError):
             safe_progress = 0
         progBar.setValue(0)
@@ -241,10 +253,26 @@ class ProjectCardWidget(QWidget):
         projectContentLayout.addLayout(topHeaderLayout)
         projectContentLayout.addWidget(self.descLabel)
         projectContentLayout.addStretch()
+        projectContentLayout.addWidget(self.deadlineLabel)
         projectContentLayout.addWidget(statusRowWidget)
         projectContentLayout.addLayout(progBarLayout)
 
         self.contentWidget = projectContentWidget
+
+    def eventFilter(self, obj, event):
+        if obj is getattr(self, "contentWidget", None):
+            theme = self.controller.current_theme if (self.controller and hasattr(self.controller, "current_theme")) else Themes.THEME_DEFAULT
+            b_col = getattr(self.project, "bordercol", QColor(f"{theme.project_border}")).name()
+            hl_col = getattr(self.project, "borderHLcol", QColor(f"{theme.project_border_hover}")).name()
+            if event.type() == QEvent.Type.Enter:
+                if self.animator:
+                    self.animator.animateOnHover(obj, ["border"], [b_col], [hl_col])
+                return True
+            elif event.type() == QEvent.Type.Leave:
+                if self.animator:
+                    self.animator.animateOnHover(obj, ["border"], [hl_col], [b_col])
+                return True
+        return super().eventFilter(obj, event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -259,51 +287,51 @@ class ProjectCardWidget(QWidget):
         new_len_name = max(4, self.base_max_len_name - steps)       
         new_len_desc = max(4, self.base_max_len_desc - steps*10)    
         
-        name = self.project_instance.name
-        desc = self.project_instance.desc
+        name = self.project.name
+        desc = self.project.desc
         new_displayname = name if len(name) <= new_len_name else name[:new_len_name] + "..."
         new_displaydesc = desc if len(desc) <= new_len_desc else desc[:new_len_desc] + "..."
         
-        if self.project_instance.display_name != new_displayname or self.project_instance.maxLenName != new_len_name:
-            self.project_instance.display_name = new_displayname
-            self.project_instance.maxLenName = new_len_name
+        if self.project.display_name != new_displayname or self.project.maxLenName != new_len_name:
+            self.project.display_name = new_displayname
+            self.project.maxLenName = new_len_name
             if self.nameLabel:
                 self.nameLabel.setText(new_displayname)
 
-        if self.project_instance.display_desc != new_displaydesc or self.project_instance.maxLenDesc != new_len_desc:
-            self.project_instance.display_desc = new_displaydesc
-            self.project_instance.maxLenDesc = new_len_desc
+        if self.project.display_desc != new_displaydesc or self.project.maxLenDesc != new_len_desc:
+            self.project.display_desc = new_displaydesc
+            self.project.maxLenDesc = new_len_desc
             if self.descLabel:
                 self.descLabel.setText(new_displaydesc)
 
 class TaskCardWidget(QFrame):
     """Custom widget for Task Cards"""
-    def __init__(self, task_instance, parent=None, on_update_callback=None):
+    def __init__(self, task, parent=None, on_update_callback=None):
         super().__init__(parent)
-        self.task_instance = task_instance
+        self.task = task
         self.on_update_callback = on_update_callback
-        self.task_instance._last_animated_status = bool(self.task_instance.status)
+        self.task._last_animated_status = bool(self.task.status)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setup_ui()
-        if not bool(self.task_instance.subtasks):
+        if not bool(self.task.subtasks):
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def _get_host(self) -> Optional[Protocols.AppHost]:
-        return getattr(self.task_instance, "controller_ref", None)
+        return getattr(self.task, "controller_ref", None)
 
     def update_status_visuals(self, new_status):
         """Triggers the background and text transition animation for task checkboxes."""
-        current_status = getattr(self.task_instance, '_last_animated_status', None)
+        current_status = getattr(self.task, '_last_animated_status', None)
         if current_status == new_status:
             return
-        self.task_instance._last_animated_status = new_status
+        self.task._last_animated_status = new_status
 
         state_val = Qt.CheckState.Checked.value if new_status else Qt.CheckState.Unchecked.value
         self.onCheckboxChanged(state_val)
 
     def update_subtask_progress_ui(self):
         """Updates subtask progress bar and percentage label in place."""
-        val = int(getattr(self.task_instance, 'progress', 0.0))
+        val = int(getattr(self.task, 'progress', 0.0))
         if hasattr(self, 'sub_progBar') and self.sub_progBar:
             animate_progress_bar(self.sub_progBar, val, duration=300)
         if hasattr(self, 'sub_percentLabel') and self.sub_percentLabel:
@@ -315,7 +343,7 @@ class TaskCardWidget(QFrame):
         theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         self.animator = controller.animator if controller else None
 
-        completed = bool(self.task_instance.status)
+        completed = bool(self.task.status)
 
         bg1 = theme.core_pos_bg.hex1 if completed else theme.core_tertiary_bg.hex1
         bg2 = theme.core_pos_bg.hex2 if completed else theme.core_tertiary_bg.hex2
@@ -347,18 +375,18 @@ class TaskCardWidget(QFrame):
         taskDetails = QVBoxLayout()
         taskDetails.setSpacing(6)
 
-        self.nameLabel = QLabel(f"{self.task_instance.name}", self.taskContentWidget)
+        self.nameLabel = QLabel(f"{self.task.name}", self.taskContentWidget)
         self.nameLabel.setFont(QFont(activeFont, 16, QFont.Weight.Bold))
         self.nameLabel.setWordWrap(True)
         self.nameLabel.setStyleSheet(f"color: {theme.sidebar_activebtn if not completed else theme.core_widgets_gentext}; border: none; background: transparent;")
 
-        weight = getattr(self.task_instance, "weight", None)
+        weight = getattr(self.task, "weight", None)
         weight_str = weight.name.replace("_", " ").title() if hasattr(weight, "name") else str(weight)
         self.weightLabel = QLabel(weight_str)
         self.weightLabel.setFont(QFont(activeFont, 9, QFont.Weight.Light))
         self.weightLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; border: none; background: transparent;")
 
-        deadline_str = getattr(self.task_instance, 'deadline', "No Deadline")
+        deadline_str = getattr(self.task, 'deadline', "No Deadline")
         readable_deadline = parse_deadline_to_readable(deadline_str)
         self.deadlineLabel = QLabel(f"Deadline: {readable_deadline}", self.taskContentWidget)
         self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
@@ -368,11 +396,12 @@ class TaskCardWidget(QFrame):
         taskDetails.addWidget(self.weightLabel)
         taskDetails.addWidget(self.deadlineLabel)
 
-        has_subtasks = bool(self.task_instance.subtasks)
-        has_subtasks = bool(self.task_instance.subtasks)
+        has_subtasks = bool(self.task.subtasks)
+        has_subtasks = bool(self.task.subtasks)
         if not has_subtasks:
+            self.setToolTip("Mark as Done") # TODO: tool tips toggleable via settings
             self.checkbox = CustomCheckBox("", self.taskContentWidget, checkmark_color=theme.project_text)
-            self.checkbox.setChecked(bool(self.task_instance.status))
+            self.checkbox.setChecked(bool(self.task.status))
             self.checkbox.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
             self.checkbox.stateChanged.connect(self.onCheckboxChanged)
             
@@ -407,7 +436,7 @@ class TaskCardWidget(QFrame):
             progDetails = QHBoxLayout()
             progBar = QProgressBar()
             progBar.setRange(0, 100)
-            initial_prog = int(getattr(self.task_instance, 'progress', 0.0))
+            initial_prog = int(getattr(self.task, 'progress', 0.0))
             progBar.setValue(0)
             animate_progress_bar(progBar, initial_prog, duration=300)
             progBar.setTextVisible(False)
@@ -421,7 +450,7 @@ class TaskCardWidget(QFrame):
                 "   border-radius: 2px; }"
             )
             
-            percentVal = int(getattr(self.task_instance, 'progress', 0.0))
+            percentVal = int(getattr(self.task, 'progress', 0.0))
             percentLabel = QLabel(f"{percentVal}%", self.taskContentWidget)
             percentLabel.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
             percentLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
@@ -448,6 +477,7 @@ class TaskCardWidget(QFrame):
             f"outline: none;"
         )
         btnPlus.setHoverData(["border"], [theme.core_pos_border], [theme.core_pos_border_hover])
+        btnPlus.setToolTip("Add Subtask")
         btnPlus.clicked.connect(self.createSubtaskPrompt)
 
         btnEdit = EditIconButton(parent=self.taskContentWidget, animator=self.animator)
@@ -464,20 +494,20 @@ class TaskCardWidget(QFrame):
         contentContainer.addWidget(self.taskContentWidget)
 
         if has_subtasks:
-            for sub in self.task_instance.subtasks:
+            for sub in self.task.subtasks:
                 sub.controller_ref = controller
                 subtaskCard = SubtaskCardWidget(sub, self, on_update_callback=self.on_update_callback)
                 contentContainer.addWidget(subtaskCard)
 
     def eventFilter(self, obj, event):
-        if obj is self and not bool(self.task_instance.subtasks):
+        if obj is self and not bool(self.task.subtasks):
             controller = self._get_host()
             theme = (
                 controller.current_theme
                 if controller and hasattr(controller, "current_theme")
                 else Themes.THEME_DEFAULT
             )
-            completed = bool(self.task_instance.status)
+            completed = bool(self.task.status)
             b_col = theme.core_pos_border if completed else theme.core_neutral_border
             hl_col = theme.core_pos_border_hover
 
@@ -495,7 +525,7 @@ class TaskCardWidget(QFrame):
         """Toggles the checkbox when clicking a task card that has no subtasks."""
         if (
             event.button() == Qt.MouseButton.LeftButton
-            and not bool(self.task_instance.subtasks)
+            and not bool(self.task.subtasks)
             and hasattr(self, "checkbox")
             and not self.checkbox.underMouse()
         ):
@@ -504,7 +534,7 @@ class TaskCardWidget(QFrame):
 
     def onCheckboxChanged(self, state):
         new_status = (state == Qt.CheckState.Checked.value or state == 2)
-        self.task_instance.status = new_status
+        self.task.status = new_status
 
         controller = self._get_host()
         theme = controller.current_theme if controller else Themes.THEME_DEFAULT
@@ -577,7 +607,7 @@ class TaskCardWidget(QFrame):
     
     def onSubtaskCreated(self, sub_name, sub_weight=None):
         new_sub = Subtask(
-            parentID=self.task_instance.taskID,
+            parentID=self.task.taskID,
             subtaskID=int(time.time()),
             name=sub_name,
             desc="",
@@ -585,10 +615,10 @@ class TaskCardWidget(QFrame):
             weight=sub_weight if sub_weight else Weight.MEDIUM_PRIORITY,
             status=False
         )
-        new_sub.controller_ref = self.task_instance.controller_ref
-        if not hasattr(self.task_instance, 'subtasks') or self.task_instance.subtasks is None:
-            self.task_instance.subtasks = []
-        self.task_instance.subtasks.append(new_sub)
+        new_sub.controller_ref = self.task.controller_ref
+        if not hasattr(self.task, 'subtasks') or self.task.subtasks is None:
+            self.task.subtasks = []
+        self.task.subtasks.append(new_sub)
         
         # Force refresh the list to display the newly added subtask card
         if self.on_update_callback:
@@ -604,16 +634,16 @@ class TaskCardWidget(QFrame):
             parent=controller.stackedWidget,
             animator=controller.animator,
             activeFont=controller.activeJetFamFont,
-            task_instance=self.task_instance,
+            task=self.task,
             on_save_callback=self.onTaskEdited,
             controller=controller
         )
 
     def onTaskEdited(self, new_name, new_deadline, new_weight=None):
-        self.task_instance.name = new_name
-        self.task_instance.deadline = new_deadline
+        self.task.name = new_name
+        self.task.deadline = new_deadline
         if new_weight is not None:
-            self.task_instance.weight = new_weight
+            self.task.weight = new_weight
         if self.on_update_callback:
             self.on_update_callback(refresh_list=True)
 
@@ -628,15 +658,15 @@ class TaskCardWidget(QFrame):
             animator=controller.animator,
             activeFont=controller.activeJetFamFont,
             title="DELETE TASK",
-            message=f"Are you sure you want to delete task '{self.task_instance.name}'?\nThis action cannot be undone.",
+            message=f"Are you sure you want to delete task '{self.task.name}'?\nThis action cannot be undone.",
             on_confirm=self.performDelete,
             controller=controller
         )
 
     def performDelete(self):
-        project_ref = getattr(self.task_instance, 'project_ref', None)
+        project_ref = getattr(self.task, 'project_ref', None)
         if project_ref and hasattr(project_ref, 'tasks'):
-            project_ref.tasks = [t for t in project_ref.tasks if (t.taskID if hasattr(t, 'taskID') else t.get("taskID")) != self.task_instance.taskID]
+            project_ref.tasks = [t for t in project_ref.tasks if (t.taskID if hasattr(t, 'taskID') else t.get("taskID")) != self.task.taskID]
         if self.on_update_callback:
             self.on_update_callback(refresh_list=True)
 
@@ -673,6 +703,7 @@ class SubtaskCardWidget(QFrame):
             f"    border-radius: 15px;"
         )
         self.installEventFilter(self)
+        self.setToolTip("Mark as Done")
 
         contentContainer = QHBoxLayout(self)
         contentContainer.setContentsMargins(10, 8, 10, 8)
@@ -822,7 +853,7 @@ class SubtaskCardWidget(QFrame):
             activeFont=controller.activeJetFamFont,
             title="EDIT SUBTASK",
             is_subtask=True,
-            task_instance=self.subtask,
+            task=self.subtask,
             on_save_callback=self.onSubtaskEdited,
             controller=controller
         )
@@ -851,7 +882,7 @@ class SubtaskCardWidget(QFrame):
         )
 
     def performDelete(self):
-        parent_task = self.parent().task_instance if self.parent() and hasattr(self.parent(), 'task_instance') else None
+        parent_task = self.parent().task if self.parent() and hasattr(self.parent(), 'task') else None
         if parent_task and hasattr(parent_task, 'subtasks'):
             parent_task.subtasks = [s for s in parent_task.subtasks if (s.subtaskID if hasattr(s, 'subtaskID') else s.get("subtaskID")) != self.subtask.subtaskID]
         if self.on_update_callback:
@@ -1022,6 +1053,10 @@ class IconCard(QFrame):
             self.on_select(self.icon_name)
         super().mousePressEvent(event)
 
+class TagCard(QFrame):
+    def __init__(self, tag: str, parent=None, update_callback=None):
+        super().__init__(parent)
+
 # Reusable Buttons
 class HoverButton(QPushButton):
     """Custom Button that supports AnimationHandler's functionalities"""
@@ -1081,6 +1116,7 @@ class EditIconButton(HoverButton):
             f"outline: none;"
         )
         self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_pos_border_hover])
+        self.setToolTip("Edit Info")
 
 class TagsIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""
@@ -1103,6 +1139,7 @@ class TagsIconButton(HoverButton):
             f"outline: none;"
         )
         self.setHoverData(["border"], [theme.core_pos_border], [theme.core_pos_border_hover])
+        self.setToolTip("Edit Tags")
 
 class DeleteIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""
@@ -1125,6 +1162,7 @@ class DeleteIconButton(HoverButton):
             f"outline: none;"
         )
         self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_neg_border_hover])
+        self.setToolTip("Delete")
 
 class ArchiveIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""
@@ -1147,6 +1185,7 @@ class ArchiveIconButton(HoverButton):
             f"outline: none;"
         )
         self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_neg_border_hover])
+        self.setToolTip("Archive Project")
 
 class CustomCheckBox(QCheckBox):
     """Custom QCheckBox that paints the checkmark directly inside its indicator box."""
@@ -1177,6 +1216,340 @@ class CustomCheckBox(QCheckBox):
                 path.lineTo(x + size * 0.75, y + size * 0.3)
                 painter.drawPath(path)
             painter.end()
+
+# Popups
+class DueTasksPopup(QWidget):
+    """Floating hover card listing tasks and projects due on a hovered calendar date."""
+    def __init__(self, date_label: str, task_names: list[str] = None, project_names: list[str] = None, parent: Optional[QWidget]=None, controller: Optional[Protocols.UIHost]=None):
+        super().__init__(parent)
+        task_names = list(task_names or [])
+        project_names = list(project_names or [])
+
+        self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        active_font = controller.activeJetFamFont if controller else "Arial"
+
+        self.setObjectName("DueTasksPopup")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+
+        self.setStyleSheet(
+            "QWidget#DueTasksPopup {"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
+            f"    border: 2px solid {self.theme.core_widgets_border};"
+            f"    border-radius: 12px;"
+            "}"
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(4)
+
+        header = QLabel(f"DUE {date_label.upper()}", self)
+        header.setFont(QFont(active_font, 9, QFont.Weight.Bold))
+        header.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; background: transparent; border: none;")
+        layout.addWidget(header)
+
+        maxStrLen = 25
+        # Projects List
+        if project_names:
+            projs_hdr = QLabel("PROJECTS", self)
+            projs_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
+            projs_hdr.setStyleSheet(f"color: {self.theme.project_progress.hex2}; background: transparent; border: none; margin-top: 2px;")
+            layout.addWidget(projs_hdr)
+
+            for name in project_names:
+                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + "..."}", self)
+                item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
+                item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+                layout.addWidget(item_lbl)
+
+        # Tasks List
+        if task_names:
+            tasks_hdr = QLabel("TASKS", self)
+            tasks_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
+            tasks_hdr.setStyleSheet(f"color: {self.theme.core_pos_bg.hex2}; background: transparent; border: none; margin-top: 2px;")
+            layout.addWidget(tasks_hdr)
+
+            for name in task_names:
+                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + "..."}", self)
+                item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
+                item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+                layout.addWidget(item_lbl)
+
+
+        self.effect = QGraphicsOpacityEffect(self)
+        self.setGraphicsEffect(self.effect)
+        self.effect.setOpacity(0.0)
+
+        self._fade_in = QPropertyAnimation(self.effect, b"opacity", self)
+        self._fade_in.setDuration(140)
+        self._fade_in.setStartValue(0.0)
+        self._fade_in.setEndValue(1.0)
+        self._fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+    def popupAt(self, target_pos: QPoint, bounds_rect: QRect):
+        self.adjustSize()
+        margin = 10
+        x = max(bounds_rect.left() + margin, min(target_pos.x(), bounds_rect.right() - self.width() - margin))
+        y = max(bounds_rect.top() + margin, min(target_pos.y(), bounds_rect.bottom() - self.height() - margin))
+        self.move(x, y)
+        self.raise_()
+        self.show()
+        self._fade_in.start()
+
+class IconPickerPopup(QWidget):
+    """Pop-up widget that displays selectable icons. Uses IconCards."""
+    def __init__(self, icon_keys: list[str], current_icon: str, on_select, theme, active_font: str, animator=None, controller=None, parent=None, cols: int = 3):
+        super().__init__(parent)
+        self.on_select = on_select
+        self.theme = theme
+        self.active_font = active_font
+        self.animator = animator
+        self.controller = controller
+
+        self.max_height = 400
+        self.setObjectName("IconPickerPopup")
+        self.setMaximumHeight(900)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "QWidget#IconPickerPopup {"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {theme.core_bg_widgets.hex1}, stop:1 {theme.core_bg_widgets.hex2});"
+            f"    border: 3px solid {theme.core_widgets_border};"
+            f"    border-radius: 14px;"
+            "}"
+        )
+
+        # Scroll Area
+        outer_layout = QHBoxLayout(self)
+        outer_layout.setContentsMargins(10, 10, 8, 10)
+        outer_layout.setSpacing(6)
+
+        self.scrollArea = QScrollArea(self)
+        self.scrollArea.setWidgetResizable(True)
+        self.scrollArea.setFrameShape(QFrame.Shape.NoFrame)
+        self.scrollArea.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scrollArea.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scrollArea.setStyleSheet("background: transparent; border: none;")
+
+        self.scrollContent = QWidget(self.scrollArea)
+        self.scrollContent.setStyleSheet("background: transparent; border: none;")
+
+        # Actual Content
+        grid = QGridLayout(self.scrollContent)
+        grid.setContentsMargins(2, 2, 4, 2)
+        grid.setSpacing(10)
+
+        for idx, icon_key in enumerate(icon_keys):
+            row, col = divmod(idx, cols)
+            card = IconCard(
+                icon_name=icon_key,
+                parent=self.scrollContent,
+                on_select=self._pick,
+                controller=self.controller,
+                theme=self.theme,
+                active_font=self.active_font,
+            )
+            grid.addWidget(card, row, col)
+
+        self.scrollArea.setWidget(self.scrollContent)
+
+        scrollbar = RoundedScrollBar(Qt.Orientation.Vertical, self.scrollArea, controller=self.controller)
+        scrollbar.setFixedWidth(14)
+        self.scrollArea.setVerticalScrollBar(scrollbar)
+
+        outer_layout.addWidget(self.scrollArea, 1)
+        outer_layout.addWidget(scrollbar)
+
+        # Size to fit columns cleanly while capping height so vertical scrolling activates
+        self.scrollContent.adjustSize()
+        content_w = self.scrollContent.sizeHint().width()
+        total_w = content_w + scrollbar.width() + 34
+        desired_h = self.scrollContent.sizeHint().height() + 24
+        self.resize(total_w, min(self.max_height, desired_h))
+
+        self._icon_render_gen = getattr(self, "_icon_render_gen", 0) + 1
+        gen = self._icon_render_gen
+        batch_size = 6
+
+        def render_chunk(start_idx=0):
+            if gen != getattr(self, "_icon_render_gen", 0):
+                return
+            try:
+                if not self.isVisible() or grid.parentWidget() is None:
+                    return
+            except RuntimeError:
+                return
+
+            end_idx = min(start_idx + batch_size, len(icon_keys))
+            for idx in range(start_idx, end_idx):
+                row, col = divmod(idx, cols)
+                card = IconCard(
+                    icon_name=icon_keys[idx],
+                    parent=self.scrollContent,
+                    on_select=self._pick,
+                    controller=self.controller,
+                    theme=self.theme,
+                    active_font=self.active_font,
+                )
+                grid.addWidget(card, row, col)
+
+            if end_idx < len(icon_keys):
+                QTimer.singleShot(140, lambda s=end_idx: render_chunk(s))
+
+        QTimer.singleShot(0, lambda: render_chunk(0))
+
+    def _pick(self, icon_key: str):
+        if self.on_select:
+            self.on_select(icon_key)
+        self.close()
+
+    @staticmethod
+    def load_icons(icons_root: str | Path | None = None) -> list[str]:
+        """Loads all icons from non-'core' subfolders (e.g. 'selectable', 'custom')."""
+        if icons_root is not None:
+            icons_dir = Path(icons_root)
+        else:
+            root_dir = Path(__file__).resolve().parents[2]
+            icons_dir = root_dir / "assets" / "icons"
+
+        if not icons_dir.is_dir():
+            return []
+
+        seen = set()
+        available_icons = []
+
+        for subdir in sorted(icons_dir.iterdir(), key=lambda p: p.name.lower()):
+            if not subdir.is_dir() or subdir.name.lower() == "core":
+                continue
+            for entry in sorted(subdir.iterdir(), key=lambda p: p.name.lower()):
+                if entry.is_file() and entry.suffix.lower() == ".png" and entry.name not in seen:
+                    seen.add(entry.name)
+                    available_icons.append(entry.name)
+        return available_icons
+
+class HoverHint(QFrame):
+    """Custom widget for items that use setToolTip()."""
+    def __init__(self, controller=None):
+        super().__init__(None, Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.controller = controller
+        self.active_font = controller.activeJetFamFont if controller else "Arial"
+        self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+
+        self.setup_ui()
+
+    def setup_ui(self):
+        self.tipWidget = QFrame(self)
+        self.tipWidget.setObjectName("HoverHint")
+
+        self.textLabel = QLabel(self)
+        self.textLabel.setWordWrap(True)
+        self.textLabel.setMaximumWidth(400)
+
+        inner_layout = QHBoxLayout(self.tipWidget)
+        inner_layout.setContentsMargins(8, 6, 8, 6)
+        inner_layout.addWidget(self.textLabel)
+
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.addWidget(self.tipWidget)
+
+        self.apply_theme(self.theme, self.active_font)
+
+    def apply_theme(self, theme, active_font: str | None = None):
+        self.theme = theme
+        if active_font:
+            self.active_font = active_font
+
+        self.tipWidget.setStyleSheet(
+            "QFrame#HoverHint {"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neutral_bg.hex1}, stop:0.8 {self.theme.core_neutral_bg.hex2});"
+            f"    border: 2px solid {self.theme.core_widgets_border}; border-radius: 6px; outline: none;"
+            "}"
+        )
+        self.textLabel.setFont(QFont(self.active_font, 9, QFont.Weight.Bold))
+        self.textLabel.setStyleSheet(
+            f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;"
+        )
+
+    def show_tooltip(self, global_pos: QPoint, text: str):
+        if not text:
+            self.hide()
+            return
+
+        self.textLabel.setText(text)
+        self.adjustSize()
+
+        target_pos = global_pos + QPoint(12, 16)
+        screen = QApplication.screenAt(global_pos) or QApplication.primaryScreen()
+        if screen:
+            avail = screen.availableGeometry()
+            x = max(avail.left() + 6, min(target_pos.x(), avail.right() - self.width() - 6))
+            y = max(avail.top() + 6, min(target_pos.y(), avail.bottom() - self.height() - 6))
+            target_pos = QPoint(x, y)
+
+        self.move(target_pos)
+        self.raise_()
+        self.show()
+
+class TooltipInterceptor(QObject):
+    """Replaces native QToolTip popups with HoverHint for any widget using setToolTip()."""
+    def __init__(self, controller, parent=None):
+        super().__init__(parent)
+        self.controller = controller
+        self._hint = HoverHint(controller=controller)
+        self._watched_widget: QWidget | None = None
+
+    def _resolve_tooltip(self, widget: QWidget | None) -> tuple[QWidget | None, str]:
+        curr = widget
+        while curr is not None:
+            tip = curr.toolTip()
+            if tip:
+                return curr, tip
+            curr = curr.parentWidget()
+        return None, ""
+
+    def hide_hint(self):
+        self._watched_widget = None
+        if self._hint.isVisible():
+            self._hint.hide()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self._hint:
+            return False
+
+        if self.controller and (
+            getattr(self.controller, "is_modal_active", False)
+            or getattr(getattr(self.controller, "stackedWidget", None), "is_animating", False)
+        ):
+            self.hide_hint()
+            return False
+
+        ev_type = event.type()
+
+        if ev_type == QEvent.Type.ToolTip and isinstance(watched, QWidget):
+            source_widget, tip_text = self._resolve_tooltip(watched)
+            if tip_text:
+                self._watched_widget = source_widget or watched
+                self._hint.show_tooltip(event.globalPos(), tip_text)
+                return True
+            self.hide_hint()
+            return False
+
+        if ev_type in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.Wheel,
+            QEvent.Type.FocusOut,
+            QEvent.Type.WindowDeactivate,
+            QEvent.Type.Hide,
+        ):
+            self.hide_hint()
+        elif ev_type == QEvent.Type.Leave and watched is self._watched_widget:
+            self.hide_hint()
+
+        return False
 
 # Misc
 class SmoothGradientWidget(QWidget):
@@ -1460,182 +1833,3 @@ class ToastNotification(QWidget):
         self._fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
         self._fade_out.finished.connect(self.close)
         self._fade_out.start()
-
-class DueTasksPopup(QWidget):
-    """Floating hover card listing tasks and projects due on a hovered calendar date."""
-    def __init__(self, date_label: str, task_names: list[str] = None, project_names: list[str] = None, parent: Optional[QWidget]=None, controller: Optional[Protocols.UIHost]=None):
-        super().__init__(parent)
-        task_names = list(task_names or [])
-        project_names = list(project_names or [])
-
-        self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
-        active_font = controller.activeJetFamFont if controller else "Arial"
-
-        self.setObjectName("DueTasksPopup")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-
-        self.setStyleSheet(
-            "QWidget#DueTasksPopup {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    border: 2px solid {self.theme.core_widgets_border};"
-            f"    border-radius: 12px;"
-            "}"
-        )
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(4)
-
-        header = QLabel(f"DUE {date_label.upper()}", self)
-        header.setFont(QFont(active_font, 9, QFont.Weight.Bold))
-        header.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; background: transparent; border: none;")
-        layout.addWidget(header)
-
-        maxStrLen = 25
-        # Projects List
-        if project_names:
-            projs_hdr = QLabel("PROJECTS", self)
-            projs_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
-            projs_hdr.setStyleSheet(f"color: {self.theme.project_progress.hex2}; background: transparent; border: none; margin-top: 2px;")
-            layout.addWidget(projs_hdr)
-
-            for name in project_names:
-                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + "..."}", self)
-                item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
-                item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
-                layout.addWidget(item_lbl)
-
-        # Tasks List
-        if task_names:
-            tasks_hdr = QLabel("TASKS", self)
-            tasks_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
-            tasks_hdr.setStyleSheet(f"color: {self.theme.core_pos_bg.hex2}; background: transparent; border: none; margin-top: 2px;")
-            layout.addWidget(tasks_hdr)
-
-            for name in task_names:
-                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + "..."}", self)
-                item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
-                item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
-                layout.addWidget(item_lbl)
-
-
-        self.effect = QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(self.effect)
-        self.effect.setOpacity(0.0)
-
-        self._fade_in = QPropertyAnimation(self.effect, b"opacity", self)
-        self._fade_in.setDuration(140)
-        self._fade_in.setStartValue(0.0)
-        self._fade_in.setEndValue(1.0)
-        self._fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-    def popupAt(self, target_pos: QPoint, bounds_rect: QRect):
-        self.adjustSize()
-        margin = 10
-        x = max(bounds_rect.left() + margin, min(target_pos.x(), bounds_rect.right() - self.width() - margin))
-        y = max(bounds_rect.top() + margin, min(target_pos.y(), bounds_rect.bottom() - self.height() - margin))
-        self.move(x, y)
-        self.raise_()
-        self.show()
-        self._fade_in.start()
-
-class IconPickerPopup(QWidget):
-    """Pop-up widget that displays selectable icons. Uses IconCards."""
-    def __init__(self, icon_keys: list[str], current_icon: str, on_select, theme, active_font: str, animator=None, controller=None, parent=None, cols: int = 3):
-        super().__init__(parent)
-        self.on_select = on_select
-        self.theme = theme
-        self.active_font = active_font
-        self.animator = animator
-        self.controller = controller
-
-        self.max_height = 400
-        self.setObjectName("IconPickerPopup")
-        self.setMaximumHeight(900)
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setStyleSheet(
-            "QWidget#IconPickerPopup {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {theme.core_bg_widgets.hex1}, stop:1 {theme.core_bg_widgets.hex2});"
-            f"    border: 3px solid {theme.core_widgets_border};"
-            f"    border-radius: 14px;"
-            "}"
-        )
-
-        # Scroll Area
-        outer_layout = QHBoxLayout(self)
-        outer_layout.setContentsMargins(10, 10, 8, 10)
-        outer_layout.setSpacing(6)
-
-        self.scrollArea = QScrollArea(self)
-        self.scrollArea.setWidgetResizable(True)
-        self.scrollArea.setFrameShape(QFrame.Shape.NoFrame)
-        self.scrollArea.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scrollArea.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.scrollArea.setStyleSheet("background: transparent; border: none;")
-
-        self.scrollContent = QWidget(self.scrollArea)
-        self.scrollContent.setStyleSheet("background: transparent; border: none;")
-
-        # Actual Content
-        grid = QGridLayout(self.scrollContent)
-        grid.setContentsMargins(2, 2, 4, 2)
-        grid.setSpacing(10)
-
-        for idx, icon_key in enumerate(icon_keys):
-            row, col = divmod(idx, cols)
-            card = IconCard(
-                icon_name=icon_key,
-                parent=self.scrollContent,
-                on_select=self._pick,
-                controller=self.controller,
-                theme=self.theme,
-                active_font=self.active_font,
-            )
-            grid.addWidget(card, row, col)
-
-        self.scrollArea.setWidget(self.scrollContent)
-
-        v_bar = RoundedScrollBar(Qt.Orientation.Vertical, self.scrollArea, controller=self.controller)
-        v_bar.setFixedWidth(14)
-        self.scrollArea.setVerticalScrollBar(v_bar)
-
-        outer_layout.addWidget(self.scrollArea, 1)
-        outer_layout.addWidget(v_bar)
-
-        # Size to fit columns cleanly while capping height so vertical scrolling activates
-        self.scrollContent.adjustSize()
-        content_w = self.scrollContent.sizeHint().width()
-        total_w = content_w + v_bar.width() + 34
-        desired_h = self.scrollContent.sizeHint().height() + 24
-        self.resize(total_w, min(self.max_height, desired_h))
-
-    def _pick(self, icon_key: str):
-        if self.on_select:
-            self.on_select(icon_key)
-        self.close()
-
-    @staticmethod
-    def load_icons(icons_root: str | Path | None = None) -> list[str]:
-        """Loads all icons from non-'core' subfolders (e.g. 'selectable', 'custom')."""
-        if icons_root is not None:
-            icons_dir = Path(icons_root)
-        else:
-            root_dir = Path(__file__).resolve().parents[2]
-            icons_dir = root_dir / "assets" / "icons"
-
-        if not icons_dir.is_dir():
-            return []
-
-        seen = set()
-        available_icons = []
-
-        for subdir in sorted(icons_dir.iterdir(), key=lambda p: p.name.lower()):
-            if not subdir.is_dir() or subdir.name.lower() == "core":
-                continue
-            for entry in sorted(subdir.iterdir(), key=lambda p: p.name.lower()):
-                if entry.is_file() and entry.suffix.lower() == ".png" and entry.name not in seen:
-                    seen.add(entry.name)
-                    available_icons.append(entry.name)
-        return available_icons

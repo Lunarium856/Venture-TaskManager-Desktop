@@ -196,3 +196,33 @@ def parse_deadline_to_readable(deadline_str):
     except Exception:
         pass
     return deadline_str
+
+def parse_project_deadline(deadline_val) -> datetime.date | None:
+    """Returns a standardized deadline format for comparisons"""
+    if not deadline_val or not isinstance(deadline_val, str):
+        return None
+    s = deadline_val.strip()
+    if not s or s.lower() == "no deadline":
+        return None
+
+    # ISO format: YYYY-MM-DD
+    try:
+        return datetime.date.fromisoformat(s)
+    except ValueError:
+        pass
+
+    # Slash format used in projects.json: DD/MM/YYYY
+    if "/" in s:
+        parts = s.split("/")
+        if len(parts) == 3:
+            try:
+                day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
+                return datetime.date(year, month, day)
+            except ValueError:
+                pass
+
+    # Readable format fallback: "Feb 15 2027"
+    try:
+        return datetime.datetime.strptime(s, "%b %d %Y").date()
+    except ValueError:
+        return None

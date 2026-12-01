@@ -515,9 +515,13 @@ class ProjectListPage(QWidget):
         self.animator = self.controller.animator
         self.activeJetFamFont = self.controller.activeJetFamFont
         self.theme = self.controller.current_theme
-        
-        self.saved_projects = [p for p in load_projects_from_json() if not getattr(p, 'is_archived', False)]
 
+        self.page_ui()
+        
+    def page_ui(self):
+        # self.saved_projects = [p for p in load_projects_from_json() if not getattr(p, 'is_archived', False)]
+
+        # Page base
         self.viewContainer = SmoothGradientWidget(
             self.theme.core_bg_main.hex1,
             self.theme.core_bg_main.hex2,
@@ -535,46 +539,80 @@ class ProjectListPage(QWidget):
         self.mainContentLayout.setContentsMargins(10, 15, 10, 10)
         self.mainContentLayout.setSpacing(12)
 
-        self.topActionBarLayout = QHBoxLayout()
+        # Top Row (Name & Action Buttons)
+        self.topActionBar = QWidget()
+        self.topActionBar.setStyleSheet(
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
+            f"border: 4px solid {self.theme.core_widgets_border}; border-radius: 18px; outline: none;"
+        )
+        self.topActionBarLayout = QHBoxLayout(self.topActionBar)
         self.topActionBarLayout.setSpacing(15)
 
-        self.main_button_newProject = HoverButton("NEW PROJECT", self, self.animator)
-        self.main_button_newProject.setObjectName("actionButton")
-        self.main_button_newProject.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.main_button_newProject.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
-        self.main_button_newProject.setFixedHeight(45)
-        self.main_button_newProject.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.main_button_newProject.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+        self.pageLabel = QLabel("ACTIVE PROJECTS")
+        self.pageLabel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.pageLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.pageLabel.setFont(QFont(self.activeJetFamFont, 22, QFont.Weight.Bold))
+        self.pageLabel.setFixedHeight(45)
+        self.pageLabel.setStyleSheet(
+            f"color: {self.theme.core_widgets_gentext};"
+            f"background: transparent;"
+            "border: none; outline: none;"
         )
-        self.main_button_newProject.clicked.connect(self.createProject)
-        self.main_button_newProject.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
 
-        self.btnTags = HoverButton("TAGS", self, self.animator)
-        self.btnTags.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.btnTags.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
-        self.btnTags.setFixedHeight(45); self.btnTags.setFixedWidth(130)
-        self.btnTags.setStyleSheet(
+        self.btnCreateProject = HoverButton("+", self, self.animator)
+        self.btnCreateProject.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btnCreateProject.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
+        self.btnCreateProject.setFixedSize(46, 46)
+        # self.btnCreateProject.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.btnCreateProject.setStyleSheet(
             f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
         )
+        self.btnCreateProject.setToolTip("Create New Project")
+        self.btnCreateProject.clicked.connect(self.createProject)
+        self.btnCreateProject.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+
+        # self.btnTags = HoverButton("TAGS", self, self.animator)
+        # self.btnTags.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        # self.btnTags.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
+        # self.btnTags.setFixedHeight(45); self.btnTags.setFixedWidth(130)
+        # self.btnTags.setStyleSheet(
+        #     f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
+        #     f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+        # )
+        self.btnTags = TagsIconButton(self, self.animator, self.theme, 46)
+        self.btnTags.setFixedSize(46, 46)
+        self.btnTags.setStyleSheet(self.btnTags.styleSheet() + "border-radius: 18px;")
+        self.btnTags.setToolTip("Customize Item Tags")
+        self.btnTags.clicked.connect(self.controller.goToTags)
         self.btnTags.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
 
-        self.btnArchived = HoverButton("ARCHIVED", self, self.animator)
-        self.btnArchived.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.btnArchived.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
-        self.btnArchived.setFixedHeight(45); self.btnArchived.setFixedWidth(160)
+        # self.btnArchived = HoverButton("ARCHIVED", self, self.animator)
+        # self.btnArchived.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        # self.btnArchived.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
+        # self.btnArchived.setFixedHeight(45); self.btnArchived.setFixedWidth(160)
+        # self.btnArchived.setStyleSheet(
+        #     f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
+        #     f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+        # )
+        self.btnArchived = ArchiveIconButton(self, self.animator, self.theme, 46)
+        self.btnArchived.setFixedSize(46, 46)
         self.btnArchived.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
+            f"color: {self.theme.core_widgets_btntext};"
+            f"border: 2px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"outline: none;"
         )
+        self.btnArchived.setToolTip("View Archived Projects")
+        self.btnArchived.clicked.connect(lambda: self.populateGrid(render_active=False))
         self.btnArchived.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
 
-        self.topActionBarLayout.addWidget(self.main_button_newProject)
+        self.topActionBarLayout.addWidget(self.pageLabel)
+        self.topActionBarLayout.addWidget(self.btnCreateProject)
         self.topActionBarLayout.addWidget(self.btnTags)
         self.topActionBarLayout.addWidget(self.btnArchived)
 
+        # Project List
         self.gridContainerWidget = QWidget(self)
         self.gridContainerWidget.setStyleSheet(
             f"background-color: {self.theme.core_bg_lists if self.theme.core_bg_lists else 'rgba(10, 10, 10, 0.5)'};"
@@ -666,14 +704,14 @@ class ProjectListPage(QWidget):
         self.btnOrder.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
         self.btnOrder.clicked.connect(self.toggleSortOrder)
 
-        # Assemble Bottom Bar
+        # Content Assembly
         bottomBarLayout.addWidget(self.searchBar)
         bottomBarLayout.addStretch()
         bottomBarLayout.addWidget(self.sortLabel)
         bottomBarLayout.addWidget(self.btnSort)
         bottomBarLayout.addWidget(self.btnOrder)
 
-        self.mainContentLayout.addLayout(self.topActionBarLayout)
+        self.mainContentLayout.addWidget(self.topActionBar)
         self.mainContentLayout.addWidget(self.gridContainerWidget, 1)
         self.mainContentLayout.addLayout(bottomBarLayout)
 
@@ -683,8 +721,8 @@ class ProjectListPage(QWidget):
         super().showEvent(event)
         self.populateGrid()
 
-    def populateGrid(self):
-        """Populate the Project List with cards"""
+    def populateGrid(self, render_active:bool=True):
+        """Populate the Project List with cards. \nSet render_active to False to populate the grid with Archived projects."""
         while self.projectsGrid.count():
             item = self.projectsGrid.takeAt(0)
             if item.widget():
@@ -694,7 +732,11 @@ class ProjectListPage(QWidget):
         for p in all_projects:
             p.update_elapsed_time()
         save_projects_to_json(all_projects)
-        self.saved_projects = [p for p in all_projects if not getattr(p, 'is_archived', False)]
+        show_archived = not render_active
+        self.saved_projects = [
+            p for p in all_projects
+            if bool(getattr(p, 'is_archived', False)) == show_archived
+        ]
 
         max_cols = 4
         for i in range(max_cols):
@@ -741,24 +783,6 @@ class ProjectListPage(QWidget):
                     self.projectsGrid.addWidget(dummy, row, c)
 
         render_chunk(0, 0, 0)
-
-    # def eventFilter(self, obj: QObject, event):
-    #     if self.controller.is_modal_active:
-    #         return True
-
-    #     if isinstance(obj, QWidget) and obj.objectName() == "projectContentWidget":
-    #         proj_inst = getattr(obj, 'project', None)
-    #         if proj_inst:
-    #             theme = self.controller.current_theme if (self.controller and hasattr(self.controller, 'current_theme')) else Themes.THEME_DEFAULT
-    #             b_col = getattr(proj_inst, 'bordercol', QColor(f"{theme.project_border}")).name()
-    #             hl_col = getattr(proj_inst, 'borderHLcol', QColor(f"{theme.project_border_hover}")).name()
-    #             if event.type() == QEvent.Type.Enter:
-    #                 self.animator.animateOnHover(obj, ["border"], [b_col], [hl_col])
-    #                 return True
-    #             elif event.type() == QEvent.Type.Leave:
-    #                 self.animator.animateOnHover(obj, ["border"], [hl_col], [b_col])
-    #                 return True
-    #     return super().eventFilter(obj, event)
 
     def emptyProjectsList(self):
         self.emptyProjectsAlert = QLabel("You currently have no projects.\nClick 'NEW PROJECT' above to start one", self)

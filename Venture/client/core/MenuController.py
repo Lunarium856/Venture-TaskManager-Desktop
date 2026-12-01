@@ -271,12 +271,12 @@ class MainController(QMainWindow):
         self.navigateTo(self.page_calendar)
 
     def goToTags(self):
-        self.updateSidebar(self.sender())
+        # self.updateSidebar(self.sender())
         self.navigateTo(self.page_tags)
 
-    def goToArchive(self):
-        self.updateSidebar(self.sender())
-        self.navigateTo(self.page_archive)
+    # def goToArchive(self):
+    #     # self.updateSidebar(self.sender())
+    #     self.navigateTo(self.page_archive)
 
     def goToSettings(self):
         self.updateSidebar(self.sender())

@@ -3,9 +3,8 @@ import DataModels
 
 now = datetime.datetime.now().isoformat()
 
-read = True
-# read = False
-
+# read = True
+read = False
 
 def get_initial_dummy_projects():
     """Pure initial sample data generator"""

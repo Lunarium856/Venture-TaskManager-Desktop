@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt, QObject, QVariantAnimation, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve
+from PyQt6.QtCore import Qt, QObject, QEvent, QVariantAnimation, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve
 from PyQt6.QtWidgets import QLabel, QGraphicsOpacityEffect, QPushButton
 from PyQt6.QtGui import QColor, QIcon, QPixmap, QPainter
 import re
@@ -160,8 +160,49 @@ class Animator(QObject):
                 anim.valueChanged.connect(update_icon_color)
         return anim
 
-    def animateOnHover(self, target: QObject, types: list[str], start_values: list[any], end_values: list[any], duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad):
-        if hasattr(target, '_anim_group') and target._anim_group.state() == QParallelAnimationGroup.State.Running:
+    def runAnimation(
+        self,
+        target: QObject,
+        anim_type: str,
+        start_val,
+        end_val,
+        duration: int = 200,
+        easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+        on_finished=None,
+    ):
+        """Creates and immediately starts an animation on target."""
+        anim = self.createAnimation(target, anim_type, start_val, end_val, duration, easing)
+        if not anim:
+            return None
+
+        active_map = getattr(target, "_active_single_anims", None)
+        if active_map is None:
+            active_map = {}
+            target._active_single_anims = active_map
+
+        prev = active_map.get(anim_type)
+        if prev is not None:
+            try:
+                prev.stop()
+            except RuntimeError:
+                pass
+
+        active_map[anim_type] = anim
+        if on_finished:
+            anim.finished.connect(on_finished)
+        anim.start()
+        return anim
+
+    def animateOnHover(
+        self,
+        target: QObject,
+        types: list[str],
+        start_values: list,
+        end_values: list,
+        duration: int = 200,
+        easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+    ):
+        if hasattr(target, "_anim_group") and target._anim_group.state() == QParallelAnimationGroup.State.Running:
             target._anim_group.stop()
         full_anim = QParallelAnimationGroup(self)
         for anim_type, start_val, end_val in zip(types, start_values, end_values):
@@ -172,3 +213,44 @@ class Animator(QObject):
             target._anim_group = full_anim
             full_anim.start()
         return full_anim
+
+    def bindHover(
+        self,
+        target: QObject,
+        types: list[str],
+        enter_start_values: list,
+        enter_end_values: list,
+        leave_start_values: list | None = None,
+        leave_end_values: list | None = None,
+        duration: int = 200,
+        easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+    ):
+        """Attaches an event filter to target so hovering triggers animations automatically."""
+        leave_starts = leave_start_values if leave_start_values is not None else enter_end_values
+        leave_ends = leave_end_values if leave_end_values is not None else enter_start_values
+
+        class _HoverFilter(QObject):
+            def __init__(self, animator_ref):
+                super().__init__(target)
+                self._animator = animator_ref
+
+            def eventFilter(self, obj, event):
+                if obj is target:
+                    if event.type() == QEvent.Type.Enter:
+                        self._animator.animateOnHover(
+                            target, types, enter_start_values, enter_end_values, duration, easing
+                        )
+                    elif event.type() == QEvent.Type.Leave:
+                        self._animator.animateOnHover(
+                            target, types, leave_starts, leave_ends, duration, easing
+                        )
+                return False
+
+        old_filter = getattr(target, "_hover_binder_filter", None)
+        if old_filter is not None:
+            target.removeEventFilter(old_filter)
+
+        binder = _HoverFilter(self)
+        target._hover_binder_filter = binder
+        target.installEventFilter(binder)
+        return binder

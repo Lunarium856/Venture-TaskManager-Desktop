@@ -8,7 +8,6 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QFont
 import datetime
-from Menu_ProjectList import load_projects_from_json
 
 class ArchivePage(QWidget):
     def __init__(self, controller):

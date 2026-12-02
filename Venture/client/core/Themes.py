@@ -148,7 +148,16 @@ THEME_DEFAULT = Theme(
 # )
 
 AVAILABLE_THEMES = {
-    "Venture": THEME_DEFAULT
+    "Venture": THEME_DEFAULT,
+    "Retro-Bright": THEME_DEFAULT,
+    "Royal Purple": THEME_DEFAULT,
+    "Autumn Orange": THEME_DEFAULT,
+    "Ocean Blues": THEME_DEFAULT,
+    "Cherry Blossom": THEME_DEFAULT,
+    "House Veridian": THEME_DEFAULT,
+    "Fighting Gold": THEME_DEFAULT,
+    "VSC": THEME_DEFAULT,
+    "Python": THEME_DEFAULT
 }
 
 # AVAILABLE_THEMES = {

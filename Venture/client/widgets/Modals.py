@@ -2,13 +2,12 @@ from PyQt6.QtCore import Qt, QEvent, QTimer, QPoint, QRect
 from PyQt6.QtWidgets import (
     QFrame, QWidget, QLabel, QStyle, 
     QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QTextEdit, QLineEdit, QComboBox, QMessageBox,
-    QGraphicsOpacityEffect
+    QTextEdit, QLineEdit, QComboBox, QMessageBox
 )
 from PyQt6.QtGui import QFont
 from DataModels import Weight
 from typing import Optional
-from CustomWidgets import HoverButton, IconPickerPopup
+from CustomWidgets import HoverButton, CustomDropdown, IconPickerPopup
 import Themes
 import os, calendar, datetime
 
@@ -27,9 +26,6 @@ class CreateProjectOverlay(QWidget):
         self.icon_popup: Optional[IconPickerPopup] = None
 
         self.is_submitting = False
-        self.effect = QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(self.effect)
-        self.effect.setOpacity(0.0)
 
         if self.parent():
             self.setGeometry(self.parent().rect())
@@ -86,75 +82,18 @@ class CreateProjectOverlay(QWidget):
         deadlineComboLayout.setContentsMargins(0, 0, 0, 0)
         deadlineComboLayout.setSpacing(10)
 
-        dropdownStyle = (
-            f"QComboBox {{"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    color: {self.theme.core_widgets_gentext}; outline: none;"
-            f"    border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 5px 10px;"
-            f"}}"
-            f"QComboBox::drop-down {{"
-            f"    subcontrol-origin: padding;"
-            f"    subcontrol-position: top right;"
-            f"    width: 28px;"
-            f"    border-left: 2px solid {self.theme.core_widgets_border};"
-            f"    border-top-right-radius: 7px;"
-            f"    border-bottom-right-radius: 7px;"
-            f"    background: transparent;"
-            f"}}"
-            f"QComboBox::down-arrow {{"
-            f"    image: none;"
-            f"    border-left: 5px solid transparent;"
-            f"    border-right: 5px solid transparent;"
-            f"    border-top: 6px solid {self.theme.core_widgets_gentext};"
-            f"    margin-right: 2px;"
-            f"}}"
-            f"QComboBox QAbstractItemView {{"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    color: {self.theme.core_widgets_gentext};"
-            f"    border: 3px solid {self.theme.core_widgets_border};"
-            f"    border-radius: 10px;"
-            f"    selection-background-color: {self.theme.core_pos_bg.hex1};"
-            f"    selection-color: {self.theme.core_widgets_btntext};"
-            f"    outline: none;"
-            f"    padding: 4px;"
-            f"}}"
-            f"QComboBox QAbstractItemView QScrollBar:vertical {{"
-            f"    background: {getattr(self.theme, 'scroll_track', '#1a1a1a')};"
-            f"    width: 10px;"
-            f"    margin: 4px 2px 4px 2px;"
-            f"    border-radius: 5px;"
-            f"    border: 1px solid {getattr(self.theme, 'scroll_border', '#333333')};"
-            f"}}"
-            f"QComboBox QAbstractItemView QScrollBar::handle:vertical {{"
-            f"    background: {getattr(self.theme, 'scroll_handle', '#4a4a4a')};"
-            f"    border-radius: 4px;"
-            f"    min-height: 20px;"
-            f"}}"
-            f"QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {{"
-            f"    background: {getattr(self.theme, 'scroll_handle_hover', '#6a6a6a')};"
-            f"}}"
-            f"QComboBox QAbstractItemView QScrollBar::add-line:vertical, "
-            f"QComboBox QAbstractItemView QScrollBar::sub-line:vertical {{"
-            f"    height: 0px;"
-            f"    background: none;"
-            f"}}"
-        )
-
-        self.monthDropdown = QComboBox()
+        self.monthDropdown = CustomDropdown(controller=self.controller)
         self.monthDropdown.addItems(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
         self.monthDropdown.setFont(label_font)
-        self.monthDropdown.setStyleSheet(dropdownStyle)
 
-        self.dayDropdown = QComboBox()
+        self.dayDropdown = CustomDropdown(controller=self.controller)
         self.dayDropdown.setFont(label_font)
-        self.dayDropdown.setStyleSheet(dropdownStyle)
 
-        self.yearDropdown = QComboBox()
+        self.yearDropdown = CustomDropdown(controller=self.controller)
         current_year = datetime.date.today().year
         years = [str(y) for y in range(current_year, current_year + 11)]
         self.yearDropdown.addItems(years)
         self.yearDropdown.setFont(label_font)
-        self.yearDropdown.setStyleSheet(dropdownStyle)
 
         deadlineComboLayout.addWidget(self.monthDropdown, 2)
         deadlineComboLayout.addWidget(self.dayDropdown, 1)
@@ -239,9 +178,14 @@ class CreateProjectOverlay(QWidget):
         bottomBtnLayout.addWidget(self.btnCancel)
         dialogLayout.addLayout(bottomBtnLayout)
 
+        if self.animator:
+            self.fadeInAnim = self.animator.createAnimation(self, "opacity", 0.0, 1.0, duration=300)
+            if self.fadeInAnim:
+                effect = self.graphicsEffect()
+                if effect is not None:
+                    effect.setOpacity(0.0)
         self.show()
-        self.fadeInAnim = self.animator.createAnimation(self, "opacity", 0.0, 1.0, duration=300)
-        if self.fadeInAnim:
+        if self.animator and getattr(self, "fadeInAnim", None):
             self.fadeInAnim.start()
 
     def toggleIconPopup(self):
@@ -427,10 +371,8 @@ class CreateProjectOverlay(QWidget):
     def closeOverlay(self):
         if self.parent():
             self.parent().removeEventFilter(self)
-        self.fadeOutAnim = self.animator.createAnimation(self, "opacity", 1.0, 0.0, duration=300)
-        if self.fadeOutAnim:
-            self.fadeOutAnim.finished.connect(self.deleteLater)
-            self.fadeOutAnim.start()
+        if self.animator:
+            self.fadeOutAnim = self.animator.animateOpacity(self, 1.0, 0.0, duration=300, on_finished=self.deleteLater)
         else:
             self.deleteLater()
         if self.controller:
@@ -532,9 +474,6 @@ class CreateTaskOverlay(QWidget):
         self.theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
 
         self.is_submitting = False
-        self.effect = QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(self.effect)
-        self.effect.setOpacity(0.0)
 
         if self.parent():
             self.setGeometry(self.parent().rect())
@@ -728,9 +667,14 @@ class CreateTaskOverlay(QWidget):
         bottomBtnLayout.addWidget(self.btnCancel)
         dialogLayout.addLayout(bottomBtnLayout)
 
+        if self.animator:
+            self.fadeInAnim = self.animator.createAnimation(self, "opacity", 0.0, 1.0, duration=300)
+            if self.fadeInAnim:
+                effect = self.graphicsEffect()
+                if effect is not None:
+                    effect.setOpacity(0.0)
         self.show()
-        self.fadeInAnim = self.animator.createAnimation(self, "opacity", 0.0, 1.0, duration=300)
-        if self.fadeInAnim:
+        if self.animator and getattr(self, "fadeInAnim", None):
             self.fadeInAnim.start()
 
     def updateDaysInMonth(self):
@@ -871,10 +815,8 @@ class CreateTaskOverlay(QWidget):
     def closeOverlay(self):
         if self.parent():
             self.parent().removeEventFilter(self)
-        self.fadeOutAnim = self.animator.createAnimation(self, "opacity", 1.0, 0.0, duration=300)
-        if self.fadeOutAnim:
-            self.fadeOutAnim.finished.connect(self.deleteLater)
-            self.fadeOutAnim.start()
+        if self.animator:
+            self.fadeOutAnim = self.animator.animateOpacity(self, 1.0, 0.0, duration=300, on_finished=self.deleteLater)
         else:
             self.deleteLater()
         if self.controller:
@@ -931,9 +873,6 @@ class ConfirmActionOverlay(QWidget):
         self.theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
 
         self.is_submitting = False
-        self.effect = QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(self.effect)
-        self.effect.setOpacity(0.0)
 
         if self.parent():
             self.setGeometry(self.parent().rect())
@@ -1000,9 +939,14 @@ class ConfirmActionOverlay(QWidget):
         bottomBtnLayout.addWidget(self.btnCancel)
         dialogLayout.addLayout(bottomBtnLayout)
 
+        if self.animator:
+            self.fadeInAnim = self.animator.createAnimation(self, "opacity", 0.0, 1.0, duration=300)
+            if self.fadeInAnim:
+                effect = self.graphicsEffect()
+                if effect is not None:
+                    effect.setOpacity(0.0)
         self.show()
-        self.fadeInAnim = self.animator.createAnimation(self, "opacity", 0.0, 1.0, duration=300)
-        if self.fadeInAnim:
+        if self.animator and getattr(self, "fadeInAnim", None):
             self.fadeInAnim.start()
 
     def updateDialogPosition(self):
@@ -1039,10 +983,8 @@ class ConfirmActionOverlay(QWidget):
     def closeOverlay(self):
         if self.parent():
             self.parent().removeEventFilter(self)
-        self.fadeOutAnim = self.animator.createAnimation(self, "opacity", 1.0, 0.0, duration=300)
-        if self.fadeOutAnim:
-            self.fadeOutAnim.finished.connect(self.deleteLater)
-            self.fadeOutAnim.start()
+        if self.animator:
+            self.fadeOutAnim = self.animator.animateOpacity(self, 1.0, 0.0, duration=300, on_finished=self.deleteLater)
         else:
             self.deleteLater()
         if self.controller:

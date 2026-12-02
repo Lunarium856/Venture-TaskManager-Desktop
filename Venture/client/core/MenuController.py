@@ -1,6 +1,5 @@
 import sys, os
 
-# Adds subfolders to Python's search path so cross-folder imports work smoothly
 current_dir = os.path.dirname(os.path.abspath(__file__))
 client_dir = os.path.dirname(current_dir)
 root_dir = os.path.dirname(client_dir)
@@ -10,7 +9,7 @@ sys.path.append(os.path.join(client_dir, 'widgets'))
 sys.path.append(os.path.join(client_dir, 'core'))
 sys.path.append(os.path.join(client_dir, 'data'))
 
-import AnimationHandler, SettingsHandler, Menu_ProjectList, Menu_About, Menu_Archive, Menu_Calendar, Menu_Tags, Menu_Settings, Themes, DummyList
+import AnimationHandler, SettingsHandler, JSONHandler, Menu_ProjectList, Menu_About, Menu_Archive, Menu_Calendar, Menu_Tags, Menu_Settings, Themes
 from CustomWidgets import CustomStackedWidget, ToastNotification, TooltipInterceptor
 from PyQt6.QtCore import Qt, QCoreApplication, QSize, QTimer, QObject, QEvent
 from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel, QWidget, QVBoxLayout, QHBoxLayout, QPushButton
@@ -25,7 +24,8 @@ class MainController(QMainWindow):
         self.setWindowTitle("Venture")
         self.resize(1200, 800)
         self.screen = QApplication.primaryScreen()
-        self.setMinimumWidth(self.screen.size().width() // 2)
+        self.windowHalfwidth = (self.screen.size().width() // 2)
+        self.setMinimumWidth(self.windowHalfwidth + (self.windowHalfwidth // 8))
         QCoreApplication.setOrganizationName("LunarStudios")
         QCoreApplication.setApplicationName("VentureApp")
 
@@ -35,6 +35,7 @@ class MainController(QMainWindow):
         self.is_modal_active = False
         self.settingsFunctions = SettingsHandler.Settings(self)
         self.animator = AnimationHandler.Animator()
+        self.json_handler = JSONHandler.JSONHandler()
 
         # Theme Loading
         if not self.settingsFunctions.value("theme"):
@@ -57,12 +58,9 @@ class MainController(QMainWindow):
         self.icon_sidebar_main = os.path.join(folder_icons, "icon_sidebar_main.png")
         self.icon_sidebar_settings = os.path.join(folder_icons, "icon_sidebar_settings.png")
         self.icon_sidebar_calendar = os.path.join(folder_icons, "icon_sidebar_calendar.png")
-        self.icon_sidebar_tags = os.path.join(folder_icons, "icon_sidebar_tags.png")
-        self.icon_sidebar_archive = os.path.join(folder_icons, "icon_sidebar_archive.png")
         self.icon_sidebar_about = os.path.join(folder_icons, "icon_sidebar_about.png")
 
-        self.iconList = [self.icon_sidebar_main, self.icon_sidebar_calendar, self.icon_sidebar_tags, 
-                         self.icon_sidebar_archive, self.icon_sidebar_settings, self.icon_sidebar_about]
+        self.iconList = [self.icon_sidebar_main, self.icon_sidebar_calendar, self.icon_sidebar_settings, self.icon_sidebar_about]
 
         if os.path.exists(path_font_Mag):
             fontID = QFontDatabase.addApplicationFont(path_font_Mag)
@@ -121,13 +119,8 @@ class MainController(QMainWindow):
 
         self.sidebar_button_main = QPushButton(" Projects", self)
         self.sidebar_button_calendar = QPushButton(" Calendar", self)
-        # self.sidebar_button_tags = QPushButton(" Edit Tags", self)
-        # self.sidebar_button_archive = QPushButton(" Archive", self)
         self.sidebar_button_settings = QPushButton(" Settings", self)
         self.sidebar_button_about = QPushButton(" About", self)
-
-        # self.sidebarBtnList = [self.sidebar_button_main, self.sidebar_button_calendar, self.sidebar_button_tags, 
-        #                        self.sidebar_button_archive, self.sidebar_button_settings, self.sidebar_button_about]
 
         self.sidebarBtnList = [self.sidebar_button_main, self.sidebar_button_calendar,
                                self.sidebar_button_settings, self.sidebar_button_about]
@@ -150,7 +143,7 @@ class MainController(QMainWindow):
                     button.setIconSize(QSize(24, 24))
                     button.setCursor(Qt.CursorShape.PointingHandCursor)
                     init_color = QColor(f"{self.current_theme.sidebar_activebtn}") if button == self.activeButton else QColor(f"{self.current_theme.sidebar_neutralbtn}")
-                    self.animator.createAnimation(button, "icon", QColor("#000000"), init_color, duration=1).start() # 000000 used as baseline placeholder colour upon init
+                    self.animator.runAnimation(button, "icon", QColor("#000000"), init_color, duration=1)  # 000000 used as baseline placeholder colour upon init
                 except IndexError: pass
 
         for button in self.sidebarBtnList:
@@ -329,7 +322,7 @@ class MainController(QMainWindow):
                     f"outline: none; text-align: left; padding: 8px 12px; "
                     f"background: {self.current_theme.sidebar_neutralbtn_bg}; border-radius: 12px;"
                 )
-                self.animator.createAnimation(btn, "icon", QColor(f"{self.current_theme.sidebar_activebtn}"), QColor(f"{self.current_theme.sidebar_neutralbtn}"), duration=1).start()
+                self.animator.runAnimation(btn, "icon", QColor(f"{self.current_theme.sidebar_activebtn}"), QColor(f"{self.current_theme.sidebar_neutralbtn}"), duration=1)
                 btn.installEventFilter(self)
 
         self.animator.animateOnHover(
@@ -384,7 +377,7 @@ class MainController(QMainWindow):
             f"border: 2px solid {self.current_theme.sidebar_highlightedbtn_border};"
             f"border-radius: 12px; outline: none; text-align: left; padding: 8px 12px;"
         )
-        self.animator.createAnimation(button, "icon", QColor(f"{self.current_theme.sidebar_neutralbtn}"), QColor(f"{self.current_theme.sidebar_activebtn}"), duration=1).start()
+        self.animator.runAnimation(button, "icon", QColor(f"{self.current_theme.sidebar_neutralbtn}"), QColor(f"{self.current_theme.sidebar_activebtn}"), duration=1)
 
     def eventFilter(self, obj: QObject, event):
         if self.is_modal_active or getattr(self.stackedWidget, 'is_animating', False):
@@ -455,6 +448,7 @@ class MainController(QMainWindow):
         palette.setBrush(QPalette.ColorRole.Window, QBrush(gradient))
         self.setPalette(palette)
         self.setAutoFillBackground(True)
+
 
 if __name__ == "__main__":
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LunarStudios.VentureApp")

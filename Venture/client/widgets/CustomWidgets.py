@@ -1,16 +1,16 @@
-from PyQt6.QtCore import Qt, QObject, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QPropertyAnimation, QRect, QEasingCurve, QSize, QTimer
+from PyQt6.QtCore import Qt, QObject, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QRect, QEasingCurve, QSize, QTimer
 from PyQt6.QtWidgets import (
-    QApplication, QFrame, QWidget, QLabel, QPushButton, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
-    QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QProgressBar, QCheckBox, QGraphicsOpacityEffect, QScrollArea, QWhatsThis
+    QApplication, QFrame, QWidget, QLabel, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
+    QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout, 
+    QProgressBar, QPushButton, QCheckBox, QScrollArea, QComboBox,
+    QProxyStyle
 )
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap, QFont, QIcon, QLinearGradient, QPainterPath
 from typing import Optional
 from DataModels import Subtask, Weight
-from JSONHandler import parse_deadline_to_readable, parse_project_deadline
 from pathlib import Path
 import Protocols, Themes
-import os, time, datetime, re
+import os, time, datetime
 
 # Helper Funcs
 def get_resolved_icon_path(icon_str: str) -> str:
@@ -85,21 +85,6 @@ def get_checkmark_icon(size=16, color=QColor("#ffffff")):
     painter.end()
     return QIcon(pm)
 
-def animate_progress_bar(prog_bar, target_value, duration=300):
-    """Smoothly animates a QProgressBar from its current value to a target value."""
-    if not prog_bar:
-        return
-    if hasattr(prog_bar, '_anim') and prog_bar._anim:
-        prog_bar._anim.stop()
-    
-    anim = QPropertyAnimation(prog_bar, b"value", prog_bar)
-    anim.setDuration(duration)
-    anim.setStartValue(prog_bar.value())
-    anim.setEndValue(target_value)
-    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-    anim.start()
-    prog_bar._anim = anim
-
 # Data Cards
 class ProjectCardWidget(QWidget):
     """Custom widget for Project Cards"""
@@ -127,6 +112,7 @@ class ProjectCardWidget(QWidget):
         """Creates the Project Card's UI elements"""
         activeFont = self.controller.activeJetFamFont if self.controller else "Arial"
         theme = self.controller.current_theme if self.controller else Themes.THEME_DEFAULT
+        json_handler = self.controller.json_handler
 
         widgetLayout = QVBoxLayout(self)
         widgetLayout.setContentsMargins(0, 0, 0, 0)
@@ -137,7 +123,6 @@ class ProjectCardWidget(QWidget):
         projectContentWidget.setMinimumHeight(250)
         projectContentWidget.setCursor(Qt.CursorShape.PointingHandCursor)
         projectContentWidget.mousePressEvent = lambda event: self.project.projectClicked()
-        projectContentWidget.installEventFilter(self)
 
         widgetLayout.addWidget(projectContentWidget)
 
@@ -151,6 +136,11 @@ class ProjectCardWidget(QWidget):
               "border-radius: 15px;"
             "}"
         )
+
+        b_col = getattr(self.project, "bordercol", QColor(f"{theme.project_border}")).name()
+        hl_col = getattr(self.project, "borderHLcol", QColor(f"{theme.project_border_hover}")).name()
+        if self.animator:
+            self.animator.bindHover(projectContentWidget, ["border"], [b_col], [hl_col])
 
         topHeaderLayout = QHBoxLayout()
         topHeaderLayout.setSpacing(8)
@@ -177,9 +167,9 @@ class ProjectCardWidget(QWidget):
         self.descLabel.setWordWrap(True)
         self.descLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
 
-        self.deadlineLabel = QLabel(f"Deadline: {parse_deadline_to_readable(self.project.deadline)}", projectContentWidget)
+        self.deadlineLabel = QLabel(f"Deadline: {json_handler.parse_deadline_to_readable(self.project.deadline)}", projectContentWidget)
         self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
-        deadline = parse_project_deadline(self.project.deadline)
+        deadline = json_handler.parse_project_deadline(self.project.deadline)
         today = datetime.date.today()
         self.setStyleSheet(
             f"color: {theme.core_widgets_gentext if deadline > today else theme.core_neg_bg.hex1};"
@@ -230,8 +220,10 @@ class ProjectCardWidget(QWidget):
         except (ValueError, TypeError):
             safe_progress = 0
         progBar.setValue(0)
-        animate_progress_bar(progBar, safe_progress, duration=400)
-        progBar.setValue(safe_progress)
+        if self.animator:
+            self.animator.animateProgress(progBar, safe_progress, duration=400)
+        else:
+            progBar.setValue(safe_progress)
         progBar.setTextVisible(False)
         progBar.setFixedHeight(10)
         progBar.setStyleSheet(
@@ -243,9 +235,9 @@ class ProjectCardWidget(QWidget):
             "   border-radius: 3px; }"
         )
 
-        progValue = QLabel(f"{int(progBar.value())}%", projectContentWidget)
+        progValue = QLabel(f"{safe_progress}%", projectContentWidget)
         progValue.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
-        progValue.setStyleSheet(f"color: {theme.project_text if progBar.value() < 100 else theme.core_pos_bg.hex2}; background: transparent; border: none;")
+        progValue.setStyleSheet(f"color: {theme.project_text if safe_progress < 100 else theme.core_pos_bg.hex2}; background: transparent; border: none;")
 
         progBarLayout.addWidget(progBar, 1)
         progBarLayout.addWidget(progValue)
@@ -259,28 +251,13 @@ class ProjectCardWidget(QWidget):
 
         self.contentWidget = projectContentWidget
 
-    def eventFilter(self, obj, event):
-        if obj is getattr(self, "contentWidget", None):
-            theme = self.controller.current_theme if (self.controller and hasattr(self.controller, "current_theme")) else Themes.THEME_DEFAULT
-            b_col = getattr(self.project, "bordercol", QColor(f"{theme.project_border}")).name()
-            hl_col = getattr(self.project, "borderHLcol", QColor(f"{theme.project_border_hover}")).name()
-            if event.type() == QEvent.Type.Enter:
-                if self.animator:
-                    self.animator.animateOnHover(obj, ["border"], [b_col], [hl_col])
-                return True
-            elif event.type() == QEvent.Type.Leave:
-                if self.animator:
-                    self.animator.animateOnHover(obj, ["border"], [hl_col], [b_col])
-                return True
-        return super().eventFilter(obj, event)
-
     def resizeEvent(self, event):
         super().resizeEvent(event)
         current_width = self.width()
         if current_width <= 0:
             return
 
-        baseline_width = 500 # base card width
+        baseline_width = 500  # base card width
         diff = max(0, baseline_width - current_width)
         
         steps = diff // 20
@@ -333,7 +310,10 @@ class TaskCardWidget(QFrame):
         """Updates subtask progress bar and percentage label in place."""
         val = int(getattr(self.task, 'progress', 0.0))
         if hasattr(self, 'sub_progBar') and self.sub_progBar:
-            animate_progress_bar(self.sub_progBar, val, duration=300)
+            if self.animator:
+                self.animator.animateProgress(self.sub_progBar, val, duration=300)
+            else:
+                self.sub_progBar.setValue(val)
         if hasattr(self, 'sub_percentLabel') and self.sub_percentLabel:
             self.sub_percentLabel.setText(f"{val}%")
 
@@ -342,6 +322,7 @@ class TaskCardWidget(QFrame):
         activeFont = controller.activeJetFamFont if controller else "Arial"
         theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         self.animator = controller.animator if controller else None
+        json_handler = controller.json_handler
 
         completed = bool(self.task.status)
 
@@ -387,7 +368,7 @@ class TaskCardWidget(QFrame):
         self.weightLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; border: none; background: transparent;")
 
         deadline_str = getattr(self.task, 'deadline', "No Deadline")
-        readable_deadline = parse_deadline_to_readable(deadline_str)
+        readable_deadline = json_handler.parse_deadline_to_readable(deadline_str)
         self.deadlineLabel = QLabel(f"Deadline: {readable_deadline}", self.taskContentWidget)
         self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
         self.deadlineLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; background: transparent; border: none;")
@@ -397,16 +378,14 @@ class TaskCardWidget(QFrame):
         taskDetails.addWidget(self.deadlineLabel)
 
         has_subtasks = bool(self.task.subtasks)
-        has_subtasks = bool(self.task.subtasks)
         if not has_subtasks:
-            self.setToolTip("Mark as Done") # TODO: tool tips toggleable via settings
+            self.setToolTip("Mark as Done")  # TODO: tool tips toggleable via settings
             self.checkbox = CustomCheckBox("", self.taskContentWidget, checkmark_color=theme.project_text)
             self.checkbox.setChecked(bool(self.task.status))
             self.checkbox.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
             self.checkbox.stateChanged.connect(self.onCheckboxChanged)
             
             chk_border = theme.core_pos_border if completed else theme.core_neutral_border
-            chk_border_hover = theme.core_pos_border_hover
             
             self.checkbox.setStyleSheet(
                 f"QCheckBox {{"
@@ -420,10 +399,6 @@ class TaskCardWidget(QFrame):
                 f"    border: 2px solid {chk_border}; border-radius: 12px;"
                 f"    outline: none;"
                 f"}}"
-                # f"QCheckBox::indicator:hover {{"
-                # f"    border: 2px solid {chk_border_hover};"
-                # f"    outline: none;"
-                # f"}}"
                 f"QCheckBox::indicator:checked {{"
                 f"    background: {theme.core_pos_border};"
                 f"    border: 2px solid {theme.core_pos_border};"
@@ -438,7 +413,10 @@ class TaskCardWidget(QFrame):
             progBar.setRange(0, 100)
             initial_prog = int(getattr(self.task, 'progress', 0.0))
             progBar.setValue(0)
-            animate_progress_bar(progBar, initial_prog, duration=300)
+            if self.animator:
+                self.animator.animateProgress(progBar, initial_prog, duration=300)
+            else:
+                progBar.setValue(initial_prog)
             progBar.setTextVisible(False)
             progBar.setFixedHeight(10)
             progBar.setStyleSheet(
@@ -548,43 +526,10 @@ class TaskCardWidget(QFrame):
         start_text = theme.sidebar_activebtn if new_status else theme.core_widgets_gentext
         end_text = theme.core_widgets_gentext if new_status else theme.sidebar_activebtn
 
-        self._anim_col1 = QColor(start_bg1)
-        self._anim_col2 = QColor(start_bg2)
-
-        def update_task_gradient():
-            try:
-                c1 = self._anim_col1.name() if isinstance(self._anim_col1, QColor) else str(self._anim_col1)
-                c2 = self._anim_col2.name() if isinstance(self._anim_col2, QColor) else str(self._anim_col2)
-                grad_str = f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {c1}, stop:1 {c2})"
-                curr_ss = self.styleSheet() or ""
-                if re.search(r"\bbackground\s*:", curr_ss):
-                    new_ss = re.sub(r"background\s*:[^;]+;", f"background: {grad_str};", curr_ss)
-                else:
-                    new_ss = curr_ss.rstrip(";") + f"; background: {grad_str};"
-                self.setStyleSheet(new_ss)
-            except RuntimeError:
-                return
-
-        self._bg_anim1 = QVariantAnimation(self)
-        self._bg_anim1.setDuration(150)
-        self._bg_anim1.setStartValue(QColor(start_bg1))
-        self._bg_anim1.setEndValue(QColor(end_bg1))
-        self._bg_anim1.valueChanged.connect(lambda val: setattr(self, '_anim_col1', val) or update_task_gradient())
-
-        self._bg_anim2 = QVariantAnimation(self)
-        self._bg_anim2.setDuration(150)
-        self._bg_anim2.setStartValue(QColor(start_bg2))
-        self._bg_anim2.setEndValue(QColor(end_bg2))
-        self._bg_anim2.valueChanged.connect(lambda val: setattr(self, '_anim_col2', val) or update_task_gradient())
-
-        self._bg_anim1.start()
-        self._bg_anim2.start()
-
-        if self.animator and hasattr(self, 'nameLabel'):
-            txt_anim = self.animator.createAnimation(self.nameLabel, "text", start_text, end_text, duration=150)
-            if txt_anim:
-                txt_anim.start()
-                self._txt_anim = txt_anim
+        if self.animator:
+            self.animator.animateGradient(self, start_bg1, end_bg1, start_bg2, end_bg2, duration=150, direction="vertical")
+            if hasattr(self, 'nameLabel'):
+                self.animator.runAnimation(self.nameLabel, "text", start_text, end_text, duration=150)
 
         if self.on_update_callback:
             QTimer.singleShot(250, self.on_update_callback)
@@ -681,13 +626,14 @@ class SubtaskCardWidget(QFrame):
         self.setup_ui()
 
     def _get_host(self) -> Optional[Protocols.AppHost]:
-            return getattr(self.subtask, "controller_ref", None)
+        return getattr(self.subtask, "controller_ref", None)
 
     def setup_ui(self):
         controller = self._get_host()
         activeFont = controller.activeJetFamFont if controller else "Arial"
         theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         self.animator = controller.animator if controller else None
+        self.json_handler = controller.json_handler
 
         completed = bool(getattr(self.subtask, 'status', False))
 
@@ -714,7 +660,6 @@ class SubtaskCardWidget(QFrame):
         self.checkbox.stateChanged.connect(self.onCheckboxChanged)
 
         chk_border = theme.core_pos_border if completed else theme.core_neutral_border
-        chk_border_hover = theme.core_pos_border_hover
         
         self.checkbox.setStyleSheet(
             f"QCheckBox {{"
@@ -728,10 +673,6 @@ class SubtaskCardWidget(QFrame):
             f"    border: 2px solid {chk_border}; border-radius: 4px;"
             f"    outline: none;"
             f"}}"
-            # f"QCheckBox::indicator:hover {{"
-            # f"    border: 2px solid {chk_border_hover};"
-            # f"    outline: none;"
-            # f"}}"
             f"QCheckBox::indicator:checked {{"
             f"    background: {theme.core_pos_border};"
             f"    border: 2px solid {theme.core_pos_border};"
@@ -769,7 +710,7 @@ class SubtaskCardWidget(QFrame):
         contentContainer.addWidget(btnDelete)
 
     def eventFilter(self, obj, event):
-        controller = getattr(self.subtask, 'controller_ref', None)
+        controller = self._get_host()
         theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
         completed = bool(getattr(self.subtask, 'status', False))
         
@@ -797,7 +738,7 @@ class SubtaskCardWidget(QFrame):
         new_status = (state == Qt.CheckState.Checked.value or state == 2)
         self.subtask.status = new_status
 
-        controller = getattr(self.subtask, 'controller_ref', None)
+        controller = self._get_host()
         theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
 
         start_bg1 = theme.sidebar_neutralbtn_border if new_status else theme.core_pos_bg.hex1
@@ -806,44 +747,15 @@ class SubtaskCardWidget(QFrame):
         start_bg2 = theme.sidebar_neutralbtn_border if new_status else theme.core_pos_bg.hex2
         end_bg2 = theme.core_pos_bg.hex2 if new_status else theme.sidebar_neutralbtn_border
 
-        self._anim_col1 = QColor(start_bg1)
-        self._anim_col2 = QColor(start_bg2)
-
-        def update_subtask_gradient():
-            try:
-                c1 = self._anim_col1.name() if isinstance(self._anim_col1, QColor) else str(self._anim_col1)
-                c2 = self._anim_col2.name() if isinstance(self._anim_col2, QColor) else str(self._anim_col2)
-                grad_str = f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {c1}, stop:1 {c2})"
-                curr_ss = self.styleSheet() or ""
-                if re.search(r"\bbackground\s*:", curr_ss):
-                    new_ss = re.sub(r"background\s*:[^;]+;", f"background: {grad_str};", curr_ss)
-                else:
-                    new_ss = curr_ss.rstrip(";") + f"; background: {grad_str};"
-                self.setStyleSheet(new_ss)
-            except RuntimeError:
-                return
-
-        self._bg_anim1 = QVariantAnimation(self)
-        self._bg_anim1.setDuration(150)
-        self._bg_anim1.setStartValue(QColor(start_bg1))
-        self._bg_anim1.setEndValue(QColor(end_bg1))
-        self._bg_anim1.valueChanged.connect(lambda val: setattr(self, '_anim_col1', val) or update_subtask_gradient())
-
-        self._bg_anim2 = QVariantAnimation(self)
-        self._bg_anim2.setDuration(150)
-        self._bg_anim2.setStartValue(QColor(start_bg2))
-        self._bg_anim2.setEndValue(QColor(end_bg2))
-        self._bg_anim2.valueChanged.connect(lambda val: setattr(self, '_anim_col2', val) or update_subtask_gradient())
-
-        self._bg_anim1.start()
-        self._bg_anim2.start()
+        if self.animator:
+            self.animator.animateGradient(self, start_bg1, end_bg1, start_bg2, end_bg2, duration=150, direction="vertical")
 
         if self.on_update_callback:
             QTimer.singleShot(250, self.on_update_callback)
 
     def editTaskPrompt(self):
         from Modals import EditTaskOverlay
-        controller = getattr(self.subtask, 'controller_ref', None)
+        controller = self._get_host()
         if not controller:
             return
         controller.is_modal_active = True
@@ -867,7 +779,7 @@ class SubtaskCardWidget(QFrame):
 
     def deleteTaskPrompt(self):
         from Modals import ConfirmActionOverlay
-        controller = getattr(self.subtask, 'controller_ref', None)
+        controller = self._get_host()
         if not controller:
             return
         controller.is_modal_active = True
@@ -910,7 +822,6 @@ class IconCard(QFrame):
         self.hover_pixmap: Optional[QPixmap] = None
         self._hover_progress: float = 0.0
         self._pixmap_anim: Optional[QVariantAnimation] = None
-        self._text_anim = None
 
         self.setup_ui()
 
@@ -1002,12 +913,7 @@ class IconCard(QFrame):
         self._pixmap_anim.start()
 
         if self.animator:
-            txt_anim = self.animator.createAnimation(self.nameLabel, "text", start_col, end_col, duration=160)
-            if txt_anim:
-                self._text_anim = txt_anim
-                txt_anim.start()
-            else:
-                self.nameLabel.setStyleSheet(f"color: {end_col}; background: transparent; border: none;")
+            self.animator.runAnimation(self.nameLabel, "text", start_col, end_col, duration=160)
         else:
             self.nameLabel.setStyleSheet(f"color: {end_col}; background: transparent; border: none;")
 
@@ -1070,30 +976,12 @@ class HoverButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def setHoverData(self, anim_type, start_val, end_val):
-        """Stores animation details"""
+        """Stores animation details and binds hover transitions via Animator."""
         self.anim_type = anim_type
         self.start_val = start_val
         self.end_val = end_val
-
-    def enterEvent(self, event):
         if self.animator and self.start_val and self.end_val:
-            self.animator.animateOnHover(
-                self, 
-                self.anim_type, 
-                self.start_val, 
-                self.end_val
-            )
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):
-        if self.animator and self.start_val and self.end_val:
-            self.animator.animateOnHover(
-                self, 
-                self.anim_type, 
-                self.end_val, 
-                self.start_val
-            )
-        super().leaveEvent(event)
+            self.animator.bindHover(self, self.anim_type, self.start_val, self.end_val)
 
 class EditIconButton(HoverButton):
     """Reusable Edit button with preset styling and icon resolution"""
@@ -1217,14 +1105,101 @@ class CustomCheckBox(QCheckBox):
                 painter.drawPath(path)
             painter.end()
 
+class CustomDropdown(QComboBox):
+    """Custom dropdown button & menu with preset general styling"""
+    def __init__(self, parent=None, controller=None, stylesheet_override=None):
+        super().__init__(parent)
+        self.stylesheet_override = stylesheet_override
+        self.controller = controller
+        self.theme = self.controller.current_theme
+
+        if stylesheet_override:
+            self.setStyleSheet(self.stylesheet_override)
+        else:
+            self.setStyleSheet(
+                f"QComboBox {{"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
+                f"    color: {self.theme.core_widgets_gentext}; outline: none;"
+                f"    border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 5px 10px;"
+                f"}}"
+                f"QComboBox::drop-down {{"
+                f"    subcontrol-origin: padding; subcontrol-position: top right;"
+                f"    width: 28px;"
+                f"    border-left: 2px solid {self.theme.core_widgets_border};"
+                f"    border-top-right-radius: 7px;"
+                f"    border-bottom-right-radius: 7px;"
+                f"    background: transparent;"
+                f"}}"
+                f"QComboBox::down-arrow {{" # TODO: Replace with custom image
+                f"    image: none;"
+                f"    border-left: 5px solid transparent;"
+                f"    border-right: 5px solid transparent;"
+                f"    border-top: 6px solid {self.theme.core_widgets_gentext};"
+                f"    margin-right: 2px;"
+                f"}}"
+                f"QComboBox QAbstractItemView {{"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.project_bg.hex1}, stop:0.8 {self.theme.project_bg.hex2});"
+                f"    color: {self.theme.core_widgets_gentext};"
+                f"    border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 4px;" 
+                f"}}"
+                f"QComboBox QAbstractItemView::item:selected {{"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
+                f"    color: {self.theme.core_widgets_btntext};"
+                f"    border: none; border-radius: 6px; padding: 6px;"
+                f"}}"
+                f"QComboBox QAbstractItemView::item:hover {{"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_tertiary_bg.hex1}, stop:0.8 {self.theme.core_tertiary_bg.hex2});"
+                f"    color: {self.theme.core_widgets_btntext};"
+                f"    border: none; border-radius: 6px; padding: 6px;"
+                f"}}"
+                f"QComboBox QAbstractItemView QScrollBar:vertical {{"
+                f"    background: {getattr(self.theme, 'scroll_track', '#1a1a1a')};"
+                f"    width: 10px;"
+                f"    margin: 4px 2px 4px 2px;"
+                f"    border: 1px solid {getattr(self.theme, 'scroll_border', '#333333')}; border-radius: 5px;"
+                f"}}"
+                f"QComboBox QAbstractItemView QScrollBar::handle:vertical {{"
+                f"    background: {getattr(self.theme, 'scroll_handle', '#4a4a4a')};"
+                f"    border-radius: 4px;"
+                f"    min-height: 20px;"
+                f"}}"
+                f"QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {{"
+                f"    background: {getattr(self.theme, 'scroll_handle_hover', '#6a6a6a')};"
+                f"}}"
+                f"QComboBox QAbstractItemView QScrollBar::add-line:vertical, "
+                f"QComboBox QAbstractItemView QScrollBar::sub-line:vertical {{"
+                f"    height: 0px;"
+                f"    background: none;"
+                f"}}"
+            )
+
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.view().viewport().setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.view().window().setWindowFlags(
+            self.view().window().windowFlags()
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint
+        )
+        self.view().window().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+class _NoFocusRectStyle(QProxyStyle):
+    """Prevents Qt from painting dotted focus rectangles on dropdown popup items."""
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element == QStyle.PrimitiveElement.PE_FrameFocusRect:
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
 # Popups
 class DueTasksPopup(QWidget):
     """Floating hover card listing tasks and projects due on a hovered calendar date."""
-    def __init__(self, date_label: str, task_names: list[str] = None, project_names: list[str] = None, parent: Optional[QWidget]=None, controller: Optional[Protocols.UIHost]=None):
+    def __init__(self, date_label: str, task_names: list[str] = None, project_names: list[str] = None, parent: Optional[QWidget] = None, controller: Optional[Protocols.UIHost] = None):
         super().__init__(parent)
         task_names = list(task_names or [])
         project_names = list(project_names or [])
 
+        self.controller = controller
+        self.animator = getattr(controller, "animator", None) if controller else None
         self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         active_font = controller.activeJetFamFont if controller else "Arial"
 
@@ -1259,7 +1234,7 @@ class DueTasksPopup(QWidget):
             layout.addWidget(projs_hdr)
 
             for name in project_names:
-                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + "..."}", self)
+                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + '...'}", self)
                 item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
                 item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
                 layout.addWidget(item_lbl)
@@ -1272,21 +1247,10 @@ class DueTasksPopup(QWidget):
             layout.addWidget(tasks_hdr)
 
             for name in task_names:
-                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + "..."}", self)
+                item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + '...'}", self)
                 item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
                 item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
                 layout.addWidget(item_lbl)
-
-
-        self.effect = QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(self.effect)
-        self.effect.setOpacity(0.0)
-
-        self._fade_in = QPropertyAnimation(self.effect, b"opacity", self)
-        self._fade_in.setDuration(140)
-        self._fade_in.setStartValue(0.0)
-        self._fade_in.setEndValue(1.0)
-        self._fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
 
     def popupAt(self, target_pos: QPoint, bounds_rect: QRect):
         self.adjustSize()
@@ -1296,7 +1260,8 @@ class DueTasksPopup(QWidget):
         self.move(x, y)
         self.raise_()
         self.show()
-        self._fade_in.start()
+        if self.animator:
+            self.animator.animateOpacity(self, 0.0, 1.0, duration=140, easing=QEasingCurve.Type.OutCubic)
 
 class IconPickerPopup(QWidget):
     """Pop-up widget that displays selectable icons. Uses IconCards."""
@@ -1689,11 +1654,12 @@ class CustomStackedWidget(QStackedWidget):
             target_widget.show()
             target_widget.setGeometry(-w, 0, w, h)
 
-            anim_in = QPropertyAnimation(target_widget, b"geometry", self)
-            anim_in.setDuration(duration+150) # +150 ms makes the entrance animation smoother
+            anim_in = QVariantAnimation(self)
+            anim_in.setDuration(duration + 150)  # +150 ms makes the entrance animation smoother
             anim_in.setStartValue(QRect(-w, 0, w, h))
             anim_in.setEndValue(QRect(0, 0, w, h))
             anim_in.setEasingCurve(QEasingCurve.Type.OutQuint)
+            anim_in.valueChanged.connect(target_widget.setGeometry)
             anim_group.addAnimation(anim_in)
         else:
             if current_widget:
@@ -1702,11 +1668,12 @@ class CustomStackedWidget(QStackedWidget):
                 target_widget.show()
                 target_widget.setGeometry(0, 0, w, h)
 
-                anim_out = QPropertyAnimation(current_widget, b"geometry", self)
+                anim_out = QVariantAnimation(self)
                 anim_out.setDuration(duration)
                 anim_out.setStartValue(QRect(0, 0, w, h))
                 anim_out.setEndValue(QRect(-w, 0, w, h))
                 anim_out.setEasingCurve(QEasingCurve.Type.InQuart)
+                anim_out.valueChanged.connect(current_widget.setGeometry)
                 anim_group.addAnimation(anim_out)
 
         def on_finished():
@@ -1725,6 +1692,7 @@ class ToastNotification(QWidget):
     def __init__(self, message: str, toast_type: str = "info", duration: int = 2500, parent=None, controller=None, anchor_to_main: bool = False):
         super().__init__(parent)
         self.controller: Optional[Protocols.AppHost] = controller
+        self.animator = getattr(controller, "animator", None) if controller else None
         self.anchor_to_main = anchor_to_main
         self.theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         self.activeFont = controller.activeJetFamFont if controller else "Arial"
@@ -1763,27 +1731,17 @@ class ToastNotification(QWidget):
         )
         layout.addWidget(self.label)
 
-        self.effect = QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(self.effect)
-        self.effect.setOpacity(0.0)
-
         self.adjustSize()
         self.reposition()
 
         if self.parent():
             self.parent().installEventFilter(self)
 
-        self._fade_in = QPropertyAnimation(self.effect, b"opacity", self)
-        self._fade_in.setDuration(180)
-        self._fade_in.setStartValue(0.0)
-        self._fade_in.setEndValue(1.0)
-        self._fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
-
         self._dismiss_timer = QTimer(self)
         self._dismiss_timer.setSingleShot(True)
         self._dismiss_timer.timeout.connect(self.fadeOut)
 
-        self._fade_out = None
+        self._is_fading_out = False
 
     def reposition(self):
         if not self.parent():
@@ -1820,16 +1778,24 @@ class ToastNotification(QWidget):
         self.adjustSize()
         self.reposition()
         self.show()
-        self._fade_in.start()
+        if self.animator:
+            self.animator.animateOpacity(self, 0.0, 1.0, duration=180, easing=QEasingCurve.Type.OutCubic)
         self._dismiss_timer.start(self.duration)
 
     def fadeOut(self):
-        if self._fade_out is not None:
+        if self._is_fading_out:
             return
-        self._fade_out = QPropertyAnimation(self.effect, b"opacity", self)
-        self._fade_out.setDuration(220)
-        self._fade_out.setStartValue(self.effect.opacity())
-        self._fade_out.setEndValue(0.0)
-        self._fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
-        self._fade_out.finished.connect(self.close)
-        self._fade_out.start()
+        self._is_fading_out = True
+        if self.animator:
+            effect = self.graphicsEffect()
+            current_opacity = effect.opacity() if hasattr(effect, "opacity") else 1.0
+            self.animator.animateOpacity(
+                self,
+                current_opacity,
+                0.0,
+                duration=220,
+                easing=QEasingCurve.Type.InCubic,
+                on_finished=self.close,
+            )
+        else:
+            self.close()

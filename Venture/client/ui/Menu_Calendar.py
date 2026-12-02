@@ -1,19 +1,14 @@
 import Themes, Protocols
 from typing import Optional
 from CustomWidgets import HoverButton, SmoothGradientWidget, DueTasksPopup
-from PyQt6.QtCore import Qt, QEvent, QPoint
-from PyQt6.QtWidgets import (
-    QWidget, QLabel,
-    QVBoxLayout, QHBoxLayout, QGridLayout
-)
+from PyQt6.QtCore import Qt, QPoint
+from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout
 from PyQt6.QtGui import QFont
 import datetime
-from Menu_ProjectList import load_projects_from_json
 
 class DayCellWidget(QWidget):
     """Custom widget representing an individual day cell in the calendar grid"""
-    def __init__(
-        self, date: datetime.date, is_current_month: bool, events: list = None, task_events: list = None, project_events: list = None, parent=None, calendar_page=None, controller=None):
+    def __init__(self, date: datetime.date, is_current_month: bool, events: list = None, task_events: list = None, project_events: list = None, parent=None, calendar_page=None, controller=None):
         super().__init__(parent)
         self.date = date
         self.is_current_month = is_current_month
@@ -22,6 +17,7 @@ class DayCellWidget(QWidget):
         self.events = self.task_events + self.project_events
         self.calendar_page = calendar_page
         self.controller = controller
+        self.animator = getattr(controller, "animator", None) if controller else None
         self.theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
         self.activeFont = controller.activeJetFamFont if controller and hasattr(controller, 'activeJetFamFont') else "Arial"
 
@@ -29,7 +25,7 @@ class DayCellWidget(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setup_ui()
-        self.installEventFilter(self)
+        self._bind_hover_animation()
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -39,7 +35,7 @@ class DayCellWidget(QWidget):
         # Day number label
         dayNumLbl = QLabel(str(self.date.day), self)
         dayNumLbl.setFont(QFont(self.activeFont, 11, QFont.Weight.Bold))
-        
+
         is_today = (self.date == datetime.date.today())
         if is_today:
             dayNumLbl.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; background: transparent; border: none;")
@@ -47,7 +43,7 @@ class DayCellWidget(QWidget):
             dayNumLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
         else:
             dayNumLbl.setStyleSheet(f"color: rgba(150, 150, 150, 0.5); background: transparent; border: none;")
-            
+
         layout.addWidget(dayNumLbl)
 
         # Event / Deadline badges
@@ -79,7 +75,7 @@ class DayCellWidget(QWidget):
                 + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.9 {self.theme.core_pos_bg.hex2});"
             )
             layout.addWidget(taskBadgeLbl)
-            
+
         # Cell styling
         bg_opacity = "0.35" if is_today else ("0.15" if self.is_current_month else "0.05")
         self.resting_border = self.theme.core_pos_bg.hex2 if is_today else self.theme.sidebar_neutralbtn_border
@@ -92,6 +88,26 @@ class DayCellWidget(QWidget):
             f"    border-radius: 10px;"
             "}"
         )
+
+    def _on_cell_enter(self):
+        if self.task_events or self.project_events:
+            self._openDueTasksPopup()
+
+    def _on_cell_leave(self):
+        if self.calendar_page:
+            self.calendar_page.hideDueTasksPopup()
+
+    def _bind_hover_animation(self):
+        if self.animator:
+            self.animator.bindHover(
+                self,
+                ["border"],
+                [self.resting_border],
+                [self.hover_border],
+                duration=160,
+                on_enter=self._on_cell_enter,
+                on_leave=self._on_cell_leave,
+            )
 
     def _openDueTasksPopup(self):
         if not (self.task_events or self.project_events) or not self.calendar_page:
@@ -121,36 +137,6 @@ class DayCellWidget(QWidget):
             candidate_y = top_left_in_parent.y() + self.height() + 6
         popup.popupAt(QPoint(top_left_in_parent.x(), candidate_y), bounds)
 
-    def eventFilter(self, obj, event):
-        try:
-            if obj is self:
-                if event.type() == QEvent.Type.Enter:
-                    if self.controller and getattr(self.controller, "animator", None):
-                        self.controller.animator.animateOnHover(
-                            self,
-                            ["border"],
-                            [self.resting_border],
-                            [self.hover_border],
-                            duration=160,
-                        )
-                    if self.task_events or self.project_events:
-                        self._openDueTasksPopup()
-                elif event.type() == QEvent.Type.Leave:
-                    if self.controller and getattr(self.controller, "animator", None):
-                        self.controller.animator.animateOnHover(
-                            self,
-                            ["border"],
-                            [self.hover_border],
-                            [self.resting_border],
-                            duration=160,
-                        )
-                    if self.calendar_page:
-                        self.calendar_page.hideDueTasksPopup()
-            return super().eventFilter(obj, event)
-        except KeyboardInterrupt:
-            pass
-
-
 class CalendarPage(QWidget):
     """Fully custom interactive Calendar view integrating project & task deadlines"""
     def __init__(self, controller):
@@ -158,6 +144,7 @@ class CalendarPage(QWidget):
         self.controller = controller
         self.activeFont = self.controller.activeJetFamFont
         self.theme = self.controller.current_theme
+        self.json_handler = self.controller.json_handler
         self.current_date = datetime.date.today()
 
         self.viewContainer = SmoothGradientWidget(
@@ -173,36 +160,42 @@ class CalendarPage(QWidget):
         baseLayout.addWidget(self.viewContainer)
 
         mainLayout = QVBoxLayout(self.viewContainer)
-        mainLayout.setContentsMargins(25, 20, 25, 20)
+        mainLayout.setContentsMargins(20, 20, 20, 20)
         mainLayout.setSpacing(15)
 
         # Header Row: Navigation & Title
-        headerRow = QHBoxLayout()
+        headerRowWidget = QWidget()
+        headerRowWidget.setStyleSheet(
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
+            f"border: 4px solid {self.theme.core_widgets_border}; border-radius: 18px; outline: none;"
+        )
+        headerRowWidget.setFixedHeight(64)
+        headerRow = QHBoxLayout(headerRowWidget)
         headerRow.setSpacing(15)
 
         self.btnPrev = HoverButton("<", self, self.controller.animator)
-        self.btnPrev.setFixedSize(40, 40)
+        self.btnPrev.setFixedSize(46, 46)
         self.btnPrev.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
         self.btnPrev.setStyleSheet(
             f"color: {self.theme.core_widgets_btntext};"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-            f"border: 2px solid {self.theme.core_pos_border}; border-radius: 12px;"
+            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
         )
         self.btnPrev.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
         self.btnPrev.clicked.connect(self.prevMonth)
 
         self.monthTitleLbl = QLabel("", self)
-        self.monthTitleLbl.setFont(QFont(self.activeFont, 20, QFont.Weight.Bold))
-        self.monthTitleLbl.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; background: transparent; border: none;")
+        self.monthTitleLbl.setFont(QFont(self.activeFont, 26, QFont.Weight.Bold))
+        self.monthTitleLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
         self.monthTitleLbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.btnNext = HoverButton(">", self, self.controller.animator)
-        self.btnNext.setFixedSize(40, 40)
+        self.btnNext.setFixedSize(46, 46)
         self.btnNext.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
         self.btnNext.setStyleSheet(
             f"color: {self.theme.core_widgets_btntext};"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-            f"border: 2px solid {self.theme.core_pos_border}; border-radius: 12px;"
+            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
         )
         self.btnNext.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
         self.btnNext.clicked.connect(self.nextMonth)
@@ -210,7 +203,7 @@ class CalendarPage(QWidget):
         headerRow.addWidget(self.btnPrev)
         headerRow.addWidget(self.monthTitleLbl, 1)
         headerRow.addWidget(self.btnNext)
-        mainLayout.addLayout(headerRow)
+        mainLayout.addWidget(headerRowWidget)
 
         # Days of week header
         weekdaysRow = QHBoxLayout()
@@ -262,8 +255,7 @@ class CalendarPage(QWidget):
             try:
                 popup.close()
                 popup.deleteLater()
-            except RuntimeError:
-                pass
+            except RuntimeError: pass
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -293,12 +285,14 @@ class CalendarPage(QWidget):
     def get_deadline_events(self):
         """Collects project and task deadline names mapped by date string (YYYY-MM-DD)."""
         events_map = {}
-        projects = load_projects_from_json()
+        projects = self.json_handler.load_projects_from_json()
+
+        if not projects:
+            return
 
         for proj in projects:
             if getattr(proj, "is_archived", False):
                 continue
-            day_entry = events_map.setdefault
             if hasattr(proj, "deadline") and proj.deadline and proj.deadline != "No Deadline":
                 d_str = str(proj.deadline)[:10]
                 entry = events_map.setdefault(d_str, {"tasks": [], "projects": []})
@@ -339,9 +333,9 @@ class CalendarPage(QWidget):
         for row in range(6):
             for col in range(7):
                 date_str = current_grid_date.isoformat()
-                day_data = events_map.get(date_str, {})
-                task_events = day_data.get("tasks", [])
-                project_events = day_data.get("projects", [])
+                day_data = events_map.get(date_str, {}) if events_map else ""
+                task_events = day_data.get("tasks", []) if events_map else ""
+                project_events = day_data.get("projects", []) if events_map else ""
                 is_current_month = (current_grid_date.month == month)
 
                 cell = DayCellWidget(

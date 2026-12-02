@@ -3,20 +3,31 @@ from PyQt6.QtWidgets import QLabel, QGraphicsOpacityEffect, QPushButton
 from PyQt6.QtGui import QColor, QIcon, QPixmap, QPainter
 import re
 
+
 class Animator(QObject):
+    """Centralized animation handler for creating, running, and binding UI animations."""
     @staticmethod
     def getStyleRule(target: QObject, rule: str):
         targetStyles = target.styleSheet()
-        if not targetStyles: return None
+        if not targetStyles:
+            return None
         pattern = re.compile(rf"\b{re.escape(rule)}\s*:\s*([^;]+);")
         style_match = pattern.search(targetStyles)
-        if style_match: return style_match.group(1).strip()
+        if style_match:
+            return style_match.group(1).strip()
         return None
 
-    def createAnimation(self, target: QObject, type: str, start_val, end_val, duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad):
-        """ Helper Function that creates & returns an individual animation """
+    def createAnimation(self,
+        target: QObject, type: str,
+        start_val, end_val,
+        duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+    ):
+        """Creates and returns an individual animation for target without starting it."""
         if type == "opacity":
-            effect = target.graphicsEffect()
+            try:
+                effect = target.graphicsEffect()
+            except RuntimeError:
+                return None
             if not isinstance(effect, QGraphicsOpacityEffect):
                 effect = QGraphicsOpacityEffect(target)
                 target.setGraphicsEffect(effect)
@@ -25,11 +36,26 @@ class Animator(QObject):
             anim.setEndValue(float(end_val))
             anim.setDuration(duration)
             anim.setEasingCurve(easing)
-            anim.valueChanged.connect(effect.setOpacity)
+
+            def _set_opacity(val):
+                try:
+                    effect.setOpacity(float(val))
+                except RuntimeError:
+                    anim.stop()
+
+            anim.valueChanged.connect(_set_opacity)
             return anim
 
         if type == "geometry":
             anim = QPropertyAnimation(target, b"geometry", self)
+            anim.setStartValue(start_val)
+            anim.setEndValue(end_val)
+            anim.setDuration(duration)
+            anim.setEasingCurve(easing)
+            return anim
+
+        if type == "value":
+            anim = QPropertyAnimation(target, b"value", self)
             anim.setStartValue(start_val)
             anim.setEndValue(end_val)
             anim.setDuration(duration)
@@ -51,6 +77,7 @@ class Animator(QObject):
 
         if type == "text":
             rule_name = "color"
+
             def update_style(val):
                 try:
                     col_str = val.name() if isinstance(val, QColor) else str(val)
@@ -62,6 +89,7 @@ class Animator(QObject):
                     target.setStyleSheet(new_ss)
                 except RuntimeError:
                     return
+
             anim.valueChanged.connect(update_style)
 
         elif type == "border":
@@ -86,6 +114,7 @@ class Animator(QObject):
 
         elif type == "background":
             rule_name = "background"
+
             def update_bg(val):
                 try:
                     if isinstance(val, QColor):
@@ -94,7 +123,11 @@ class Animator(QObject):
                         bg_str = str(val)
                     curr_ss = target.styleSheet() or original_stylesheet
                     if re.search(rf"\b{rule_name}\s*:", curr_ss):
-                        new_ss = re.sub(rf"\b{rule_name}\s*:[^;]+;", f"{rule_name}: {bg_str};", curr_ss)
+                        new_ss = re.sub(
+                            rf"\b{rule_name}\s*:[^;]+;",
+                            f"{rule_name}: {bg_str};",
+                            curr_ss,
+                        )
                     else:
                         new_ss = curr_ss.rstrip(";") + f"; {rule_name}: {bg_str};"
                     target.setStyleSheet(new_ss)
@@ -107,14 +140,14 @@ class Animator(QObject):
                 icon_size = target.iconSize()
                 pixmaps = target.icon().availableSizes()
                 size = pixmaps[0] if pixmaps else icon_size
-                
-                if not hasattr(target, '_original_pixmap'):
+
+                if not hasattr(target, "_original_pixmap"):
                     target._original_pixmap = target.icon().pixmap(size)
                     target._original_icon_size = size
 
                 def update_btn_icon_color(color: QColor):
                     try:
-                        if not hasattr(target, '_original_pixmap'):
+                        if not hasattr(target, "_original_pixmap"):
                             return
                         temp_pixmap = target._original_pixmap
                         colored_pixmap = QPixmap(temp_pixmap.size())
@@ -125,23 +158,22 @@ class Animator(QObject):
                         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
                         painter.fillRect(colored_pixmap.rect(), color)
                         painter.end()
-                        
+
                         target.setIcon(QIcon(colored_pixmap))
                     except RuntimeError:
                         return
-
                 anim.valueChanged.connect(update_btn_icon_color)
 
             elif isinstance(target, QLabel) and target.pixmap():
-                original_pixmap = target.pixmap() 
-                
-                if not hasattr(target, '_original_pixmap'):
+                original_pixmap = target.pixmap()
+
+                if not hasattr(target, "_original_pixmap"):
                     target._original_pixmap = original_pixmap.copy()
                     target._original_icon_size = target.pixmap().size()
 
                 def update_icon_color(color: QColor):
                     try:
-                        if not hasattr(target, '_original_pixmap'):
+                        if not hasattr(target, "_original_pixmap"):
                             return
                         temp_pixmap = target._original_pixmap
                         colored_pixmap = QPixmap(temp_pixmap.size())
@@ -152,28 +184,33 @@ class Animator(QObject):
                         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
                         painter.fillRect(colored_pixmap.rect(), color)
                         painter.end()
-                        
+
                         target.setPixmap(colored_pixmap)
                     except RuntimeError:
                         return
-
                 anim.valueChanged.connect(update_icon_color)
         return anim
 
-    def runAnimation(
-        self,
-        target: QObject,
-        anim_type: str,
-        start_val,
-        end_val,
-        duration: int = 200,
-        easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+    def runAnimation(self,
+        target: QObject, anim_type: str,
+        start_val, end_val,
+        duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
         on_finished=None,
     ):
-        """Creates and immediately starts an animation on target."""
+        """Creates and immediately starts a single tracked animation on target."""
         anim = self.createAnimation(target, anim_type, start_val, end_val, duration, easing)
         if not anim:
             return None
+
+        if hasattr(target, "destroyed"):
+            def _cleanup_target_anims(*_):
+                for a in list(active_map.values()):
+                    try:
+                        a.stop()
+                    except RuntimeError:
+                        pass
+                active_map.clear()
+            target.destroyed.connect(_cleanup_target_anims)
 
         active_map = getattr(target, "_active_single_anims", None)
         if active_map is None:
@@ -193,16 +230,137 @@ class Animator(QObject):
         anim.start()
         return anim
 
-    def animateOnHover(
-        self,
+    def animateOpacity(self,
         target: QObject,
-        types: list[str],
-        start_values: list,
-        end_values: list,
-        duration: int = 200,
-        easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+        start_val: float, end_val: float,
+        duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.OutCubic,
+        on_finished=None,
     ):
-        if hasattr(target, "_anim_group") and target._anim_group.state() == QParallelAnimationGroup.State.Running:
+        """Runs an opacity fade animation on target."""
+        return self.runAnimation(
+            target,
+            "opacity",
+            start_val,
+            end_val,
+            duration=duration,
+            easing=easing,
+            on_finished=on_finished,
+        )
+
+    def animateProgress(self,
+        target: QObject, target_value: int,
+        duration: int = 300, easing: QEasingCurve.Type = QEasingCurve.Type.OutCubic,
+        on_finished=None,
+    ):
+        """Smoothly animates a widget's numeric `value` property from its current value."""
+        if not target:
+            return None
+        current_val = target.value() if hasattr(target, "value") else 0
+        return self.runAnimation(
+            target,
+            "value",
+            current_val,
+            target_value,
+            duration=duration,
+            easing=easing,
+            on_finished=on_finished,
+        )
+
+    def animateGradient(self,
+        target: QObject,
+        start_bg1: str, end_bg1: str, start_bg2: str, end_bg2: str,
+        duration: int = 150, direction: str = "vertical",
+        base_stylesheet: str | None = None,
+        border_override: str | None = None,
+        extra_style_fn=None,
+    ):
+        """Animates a two-stop linear gradient background on target."""
+        prev_group = getattr(target, "_gradient_anim_group", None)
+        if prev_group is not None:
+            try:
+                if prev_group.state() == QParallelAnimationGroup.State.Running:
+                    prev_group.stop()
+            except RuntimeError:
+                pass
+
+        target._anim_col1 = QColor(start_bg1)
+        target._anim_col2 = QColor(start_bg2)
+        initial_ss = base_stylesheet if base_stylesheet is not None else (target.styleSheet() or "")
+
+        if direction == "diagonal":
+            coords = "x1:0, y1:0, x2:1, y2:1"
+        elif direction == "horizontal":
+            coords = "x1:0, y1:0.5, x2:1, y2:0.5"
+        else:
+            coords = "x1:0, y1:0, x2:0, y2:1"
+
+        def apply_gradient():
+            try:
+                c1 = (
+                    target._anim_col1.name()
+                    if isinstance(target._anim_col1, QColor)
+                    else str(target._anim_col1)
+                )
+                c2 = (
+                    target._anim_col2.name()
+                    if isinstance(target._anim_col2, QColor)
+                    else str(target._anim_col2)
+                )
+                grad_str = f"qlineargradient({coords}, stop:0 {c1}, stop:1 {c2})"
+
+                if callable(extra_style_fn):
+                    target.setStyleSheet(extra_style_fn(grad_str, c1, c2))
+                    return
+
+                curr_ss = target.styleSheet() or initial_ss
+                if re.search(r"\bbackground\s*:", curr_ss):
+                    new_ss = re.sub(r"background\s*:[^;]+;", f"background: {grad_str};", curr_ss)
+                else:
+                    new_ss = curr_ss.rstrip(";") + f"; background: {grad_str};"
+
+                if border_override:
+                    if re.search(r"\bborder\s*:", new_ss):
+                        new_ss = re.sub(r"border\s*:[^;]+;", f"border: {border_override};", new_ss)
+                    else:
+                        new_ss = new_ss.rstrip(";") + f"; border: {border_override};"
+
+                target.setStyleSheet(new_ss)
+            except RuntimeError:
+                return
+
+        anim1 = QVariantAnimation(self)
+        anim1.setDuration(duration)
+        anim1.setStartValue(QColor(start_bg1))
+        anim1.setEndValue(QColor(end_bg1))
+        anim1.valueChanged.connect(
+            lambda val: setattr(target, "_anim_col1", val) or apply_gradient()
+        )
+
+        anim2 = QVariantAnimation(self)
+        anim2.setDuration(duration)
+        anim2.setStartValue(QColor(start_bg2))
+        anim2.setEndValue(QColor(end_bg2))
+        anim2.valueChanged.connect(
+            lambda val: setattr(target, "_anim_col2", val) or apply_gradient()
+        )
+
+        group = QParallelAnimationGroup(self)
+        group.addAnimation(anim1)
+        group.addAnimation(anim2)
+        target._gradient_anim_group = group
+        group.start()
+        return group
+
+    def animateOnHover(self,
+        target: QObject, types: list[str],
+        start_values: list, end_values: list,
+        duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+    ):
+        """Runs a parallel group of animations for hover transitions."""
+        if (
+            hasattr(target, "_anim_group")
+            and target._anim_group.state() == QParallelAnimationGroup.State.Running
+        ):
             target._anim_group.stop()
         full_anim = QParallelAnimationGroup(self)
         for anim_type, start_val, end_val in zip(types, start_values, end_values):
@@ -214,18 +372,13 @@ class Animator(QObject):
             full_anim.start()
         return full_anim
 
-    def bindHover(
-        self,
-        target: QObject,
-        types: list[str],
-        enter_start_values: list,
-        enter_end_values: list,
-        leave_start_values: list | None = None,
-        leave_end_values: list | None = None,
-        duration: int = 200,
-        easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+    def bindHover(self,
+        target: QObject, types: list[str],
+        enter_start_values: list, enter_end_values: list, leave_start_values: list | None = None, leave_end_values: list | None = None,
+        duration: int = 200, easing: QEasingCurve.Type = QEasingCurve.Type.InOutQuad,
+        on_enter=None, on_leave=None,
     ):
-        """Attaches an event filter to target so hovering triggers animations automatically."""
+        """Attaches an event filter to target so hover transitions route through Animator."""
         leave_starts = leave_start_values if leave_start_values is not None else enter_end_values
         leave_ends = leave_end_values if leave_end_values is not None else enter_start_values
 
@@ -240,10 +393,14 @@ class Animator(QObject):
                         self._animator.animateOnHover(
                             target, types, enter_start_values, enter_end_values, duration, easing
                         )
+                        if callable(on_enter):
+                            on_enter()
                     elif event.type() == QEvent.Type.Leave:
                         self._animator.animateOnHover(
                             target, types, leave_starts, leave_ends, duration, easing
                         )
+                        if callable(on_leave):
+                            on_leave()
                 return False
 
         old_filter = getattr(target, "_hover_binder_filter", None)

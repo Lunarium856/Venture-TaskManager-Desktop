@@ -7,8 +7,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QGridLayout
 )
 from PyQt6.QtGui import QFont
-import datetime
-from Menu_ProjectList import load_projects_from_json
 
 class AboutPage(QWidget):
     def __init__(self, controller):

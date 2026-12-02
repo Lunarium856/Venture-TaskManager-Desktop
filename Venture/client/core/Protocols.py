@@ -2,7 +2,6 @@ from typing import Any, Optional, Protocol, runtime_checkable
 from PyQt6.QtWidgets import QWidget
 from Themes import Theme
 
-
 @runtime_checkable
 class UIHost(Protocol):
     current_theme: Theme

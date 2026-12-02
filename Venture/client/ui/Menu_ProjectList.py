@@ -1,10 +1,9 @@
-import Themes
 from DataModels import Project, Task, Subtask, Tag, Status, Weight
 from CustomWidgets import (
     HoverButton, RoundedScrollBar, SmoothGradientWidget,
     EditIconButton, TagsIconButton, ArchiveIconButton, DeleteIconButton,
     ProjectCardWidget, TaskCardWidget,
-    get_resolved_icon_path, tint_pixmap, animate_progress_bar,
+    get_resolved_icon_path, tint_pixmap,
 )
 from Modals import *
 from PyQt6.QtCore import Qt, QObject, QEvent, QPoint, QVariantAnimation, QSize, QTimer
@@ -14,7 +13,6 @@ from PyQt6.QtWidgets import (
     QProgressBar, QScrollArea, QScroller
 )
 from PyQt6.QtGui import QAction, QColor, QPixmap, QFont, QIcon
-from JSONHandler import load_projects_from_json, save_projects_to_json ,parse_deadline_to_readable
 import os, time, datetime, calendar
 
 # Project Displays
@@ -23,10 +21,14 @@ class ProjectDetailPage(QWidget):
     def __init__(self, controller, project):
         super().__init__()
         self.controller = controller
+        self.animator = self.controller.animator
         self.project = project
         self.activeFont = self.controller.activeJetFamFont
         self.theme = self.controller.current_theme
+        self.json_handler = self.controller.json_handler
+        self.page_ui()
 
+    def page_ui(self):
         self.viewContainer = SmoothGradientWidget(
             self.theme.core_bg_main.hex1,
             self.theme.core_bg_main.hex2,
@@ -60,8 +62,8 @@ class ProjectDetailPage(QWidget):
 
         self.headerIcon = QLabel(headerWidget)
         self.headerIcon.setStyleSheet("background: transparent; border: none;")
-        self._update_header_icon(project.icon)
-        icon_to_resolve = project.icon if project.icon else "icon_settings_anim.png"
+        self._update_header_icon(self.project.icon)
+        icon_to_resolve = self.project.icon if self.project.icon else "icon_settings_anim.png"
         resolved_icon = get_resolved_icon_path(icon_to_resolve) if isinstance(icon_to_resolve, str) else ""
         
         if resolved_icon and os.path.exists(resolved_icon):
@@ -92,7 +94,7 @@ class ProjectDetailPage(QWidget):
         self.descLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
 
         deadline_str = getattr(self.project, 'deadline', "No Deadline")
-        readable_deadline = parse_deadline_to_readable(deadline_str)
+        readable_deadline = self.json_handler.parse_deadline_to_readable(deadline_str)
         self.deadlineLabel = QLabel(f"Deadline: {readable_deadline}")
         self.deadlineLabel.setFont(QFont(self.activeFont, 10, QFont.Weight.Bold))
         self.deadlineLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
@@ -151,7 +153,7 @@ class ProjectDetailPage(QWidget):
         self.headerProgBar = QProgressBar()
         self.headerProgBar.setRange(0, 100)
         self.headerProgBar.setValue(0)
-        animate_progress_bar(self.headerProgBar, percentValue, duration=400)
+        self.animator.animateProgress(self.headerProgBar, percentValue, duration=400)
         self.headerProgBar.setTextVisible(False)
         self.headerProgBar.setFixedHeight(10)
         self.headerProgBar.setStyleSheet(
@@ -193,15 +195,6 @@ class ProjectDetailPage(QWidget):
         pageLayout.addLayout(tasksHeaderRow)
 
         # Project Tasks Label & Button
-        # TODO: if hints are off, do not create this label
-        # tasksHint = QLabel("Click a Task / Subtask to mark it as done")
-        # tasksHint.setObjectName("HINT_tasksHint")
-        # tasksHint.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
-        # tasksHint.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
-        # tasksHeaderRow.addStretch()
-        # tasksHeaderRow.addWidget(tasksHint)
-
-        # Task List Container with custom styling & custom scrollbar inside darkened box
         tasksContainerWidget = QWidget(self)
         tasksContainerWidget.setStyleSheet(
             f"background-color: {self.theme.core_bg_lists if self.theme.core_bg_lists else 'rgba(10, 10, 10, 0.5)'};"
@@ -349,7 +342,7 @@ class ProjectDetailPage(QWidget):
         # Update header progress bar and label
         new_progress_int = int(self.project.progress)
         if hasattr(self, 'headerProgBar') and self.headerProgBar:
-            animate_progress_bar(self.headerProgBar, new_progress_int, duration=300)
+            self.animator.animateProgress(self.headerProgBar, new_progress_int, duration=300)
 
         if hasattr(self, 'headerPercentLabel') and self.headerPercentLabel:
             self.headerPercentLabel.setText(f"{new_progress_int}%")
@@ -366,14 +359,14 @@ class ProjectDetailPage(QWidget):
                     self._header_txt_anim = txt_anim
             self.headerPercentLabel.setStyleSheet(f"color: {target_col}; background: transparent; border: none;")
 
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
         for p in all_projects:
             if p.projectID == self.project.projectID:
                 p.tasks = self.project.tasks
                 p.progress = self.project.progress
                 p.status = self.project.status
                 break
-        save_projects_to_json(all_projects)
+        self.json_handler.save_projects_to_json(all_projects)
 
         if refresh_list:
             self.populateTasksList()
@@ -427,7 +420,7 @@ class ProjectDetailPage(QWidget):
         self.project.icon = updated_icon
         self.project.last_update = updated_at
 
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
         for p in all_projects:
             if p.projectID == self.project.projectID:
                 p.name = name
@@ -436,13 +429,13 @@ class ProjectDetailPage(QWidget):
                 p.icon = updated_icon
                 p.last_update = updated_at
                 break
-        save_projects_to_json(all_projects)
+        self.json_handler.save_projects_to_json(all_projects)
 
         self.titleLbl.setText(name)
         self.descLbl.setText(desc)
         self._update_header_icon(updated_icon)
 
-        readable_deadline = parse_deadline_to_readable(deadline)
+        readable_deadline = self.json_handler.parse_deadline_to_readable(deadline)
         self.deadlineLabel.setText(f"Deadline: {readable_deadline}")
 
     def TagsPrompt(self):
@@ -474,12 +467,12 @@ class ProjectDetailPage(QWidget):
     def performArchive(self):
         proj_id = self.project.projectID
         proj_name = self.project.name
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
         for p in all_projects:
             if p.projectID == proj_id:
                 p.is_archived = True
                 break
-        save_projects_to_json(all_projects)
+        self.json_handler.save_projects_to_json(all_projects)
         if self.controller and hasattr(self.controller, "showToast"):
             self.controller.showToast(f"Archived '{proj_name}'", toast_type="info", anchor_to_main=True)
         self.controller.returnToProjects()
@@ -499,9 +492,9 @@ class ProjectDetailPage(QWidget):
     def performDelete(self):
         proj_id = self.project.projectID
         proj_name = self.project.name
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
         all_projects = [p for p in all_projects if p.projectID != proj_id]
-        save_projects_to_json(all_projects)
+        self.json_handler.save_projects_to_json(all_projects)
         if self.controller and hasattr(self.controller, "showToast"):
             self.controller.showToast(f"Deleted '{proj_name}'", toast_type="error", anchor_to_main=True)
         self.controller.returnToProjects()
@@ -515,12 +508,10 @@ class ProjectListPage(QWidget):
         self.animator = self.controller.animator
         self.activeJetFamFont = self.controller.activeJetFamFont
         self.theme = self.controller.current_theme
-
+        self.json_handler = self.controller.json_handler
         self.page_ui()
         
     def page_ui(self):
-        # self.saved_projects = [p for p in load_projects_from_json() if not getattr(p, 'is_archived', False)]
-
         # Page base
         self.viewContainer = SmoothGradientWidget(
             self.theme.core_bg_main.hex1,
@@ -536,7 +527,7 @@ class ProjectListPage(QWidget):
 
         self.mainContentLayout = QVBoxLayout(self.viewContainer)
         self.mainContentLayout.setObjectName("mainContentLayout")
-        self.mainContentLayout.setContentsMargins(10, 15, 10, 10)
+        self.mainContentLayout.setContentsMargins(20, 20, 20, 20)
         self.mainContentLayout.setSpacing(12)
 
         # Top Row (Name & Action Buttons)
@@ -545,14 +536,14 @@ class ProjectListPage(QWidget):
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
             f"border: 4px solid {self.theme.core_widgets_border}; border-radius: 18px; outline: none;"
         )
+        self.topActionBar.setFixedHeight(64)
         self.topActionBarLayout = QHBoxLayout(self.topActionBar)
-        self.topActionBarLayout.setSpacing(15)
+        self.topActionBarLayout.setSpacing(5)
 
         self.pageLabel = QLabel("ACTIVE PROJECTS")
-        self.pageLabel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.pageLabel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.pageLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.pageLabel.setFont(QFont(self.activeJetFamFont, 22, QFont.Weight.Bold))
-        self.pageLabel.setFixedHeight(45)
+        self.pageLabel.setFont(QFont(self.activeJetFamFont, 26, QFont.Weight.Bold))
         self.pageLabel.setStyleSheet(
             f"color: {self.theme.core_widgets_gentext};"
             f"background: transparent;"
@@ -563,7 +554,6 @@ class ProjectListPage(QWidget):
         self.btnCreateProject.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btnCreateProject.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
         self.btnCreateProject.setFixedSize(46, 46)
-        # self.btnCreateProject.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.btnCreateProject.setStyleSheet(
             f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
@@ -572,35 +562,19 @@ class ProjectListPage(QWidget):
         self.btnCreateProject.clicked.connect(self.createProject)
         self.btnCreateProject.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
 
-        # self.btnTags = HoverButton("TAGS", self, self.animator)
-        # self.btnTags.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        # self.btnTags.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
-        # self.btnTags.setFixedHeight(45); self.btnTags.setFixedWidth(130)
-        # self.btnTags.setStyleSheet(
-        #     f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
-        #     f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-        # )
         self.btnTags = TagsIconButton(self, self.animator, self.theme, 46)
         self.btnTags.setFixedSize(46, 46)
-        self.btnTags.setStyleSheet(self.btnTags.styleSheet() + "border-radius: 18px;")
+        self.btnTags.setStyleSheet(self.btnTags.styleSheet() + "border-width: 3px; border-radius: 18px;")
         self.btnTags.setToolTip("Customize Item Tags")
         self.btnTags.clicked.connect(self.controller.goToTags)
         self.btnTags.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
 
-        # self.btnArchived = HoverButton("ARCHIVED", self, self.animator)
-        # self.btnArchived.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        # self.btnArchived.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
-        # self.btnArchived.setFixedHeight(45); self.btnArchived.setFixedWidth(160)
-        # self.btnArchived.setStyleSheet(
-        #     f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
-        #     f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-        # )
         self.btnArchived = ArchiveIconButton(self, self.animator, self.theme, 46)
         self.btnArchived.setFixedSize(46, 46)
         self.btnArchived.setStyleSheet(
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
             f"color: {self.theme.core_widgets_btntext};"
-            f"border: 2px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
             f"outline: none;"
         )
         self.btnArchived.setToolTip("View Archived Projects")
@@ -688,6 +662,7 @@ class ProjectListPage(QWidget):
             f"color: {self.theme.core_widgets_btntext}; border: 2px solid {self.theme.core_pos_border}; outline: none; border-radius: 12px; text-align: center;"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
         )
+        self.btnSort.setToolTip("Select Sort Filter")
         self.btnSort.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
         self.btnSort.clicked.connect(self.showSortMenu)
 
@@ -701,6 +676,7 @@ class ProjectListPage(QWidget):
             f"color: {self.theme.core_widgets_btntext}; border: 2px solid {self.theme.core_pos_border}; outline: none; border-radius: 12px; text-align: center;"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
         )
+        self.btnOrder.setToolTip("Toggle Ascending / Descending")
         self.btnOrder.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
         self.btnOrder.clicked.connect(self.toggleSortOrder)
 
@@ -728,10 +704,14 @@ class ProjectListPage(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
+        if not all_projects:
+            self.noProjectsView()
+            return
+        
         for p in all_projects:
             p.update_elapsed_time()
-        save_projects_to_json(all_projects)
+        self.json_handler.save_projects_to_json(all_projects)
         show_archived = not render_active
         self.saved_projects = [
             p for p in all_projects
@@ -743,7 +723,7 @@ class ProjectListPage(QWidget):
             self.projectsGrid.setColumnStretch(i, 1)
 
         if not self.saved_projects:
-            self.emptyProjectsList()
+            self.noProjectsView()
             return
 
         self._render_generation = getattr(self, "_render_generation", 0) + 1
@@ -784,8 +764,8 @@ class ProjectListPage(QWidget):
 
         render_chunk(0, 0, 0)
 
-    def emptyProjectsList(self):
-        self.emptyProjectsAlert = QLabel("You currently have no projects.\nClick 'NEW PROJECT' above to start one", self)
+    def noProjectsView(self):
+        self.emptyProjectsAlert = QLabel("You currently have no projects.\n\nClick the '+' button above to start one.", self)
         self.emptyProjectsAlert.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
         self.emptyProjectsAlert.setStyleSheet(
             f"color: {self.theme.core_widgets_gentext}; text-align: center; border: none; background: transparent;"
@@ -823,9 +803,11 @@ class ProjectListPage(QWidget):
         )
         new_proj.controller_ref = self.controller
         
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
+        if not all_projects:
+            all_projects = []
         all_projects.append(new_proj)
-        save_projects_to_json(all_projects)
+        self.json_handler.save_projects_to_json(all_projects)
         self.populateGrid()
 
     def showSortMenu(self):
@@ -889,66 +871,48 @@ class ProjectListPage(QWidget):
             self.sortProjects("status")
 
     def toggleSortOrder(self):
-        """Toggles between ascending and descending sort order using the exact same gradient animation pattern as subtask cards."""
+        """Toggles between ascending and descending sort order."""
         self.is_ascending = not self.is_ascending
         self.btnOrder.setText(" ↑ " if self.is_ascending else " ↓ ")
 
-        # Define color states (Positive when ascending, Neutral when descending)
         if self.is_ascending:
-            start_bg1 = self.theme.core_neg_bg.hex1
-            end_bg1 = self.theme.core_pos_bg.hex1
-            start_bg2 = self.theme.core_neg_bg.hex2
-            end_bg2 = self.theme.core_pos_bg.hex2
+            start_bg1, end_bg1 = self.theme.core_neg_bg.hex1, self.theme.core_pos_bg.hex1
+            start_bg2, end_bg2 = self.theme.core_neg_bg.hex2, self.theme.core_pos_bg.hex2
             border_col = self.theme.core_pos_border
         else:
-            start_bg1 = self.theme.core_pos_bg.hex1
-            end_bg1 = self.theme.core_neg_bg.hex1
-            start_bg2 = self.theme.core_pos_bg.hex2
-            end_bg2 = self.theme.core_neg_bg.hex2
+            start_bg1, end_bg1 = self.theme.core_pos_bg.hex1, self.theme.core_neg_bg.hex1
+            start_bg2, end_bg2 = self.theme.core_pos_bg.hex2, self.theme.core_neg_bg.hex2
             border_col = self.theme.core_widgets_border
 
-        # Initialize color tracking attributes on the button (exact subtask pattern)
-        self.btnOrder._anim_col1 = QColor(start_bg1)
-        self.btnOrder._anim_col2 = QColor(start_bg2)
+        def _format_btn_grad(grad_str, _c1, _c2):
+            return (
+                f"color: {self.theme.core_widgets_btntext};"
+                f"border: 2px solid {border_col};"
+                f"outline: none; border-radius: 12px; text-align: center;"
+                f"background: {grad_str};"
+            )
 
-        def update_button_gradient():
-            try:
-                c1 = self.btnOrder._anim_col1.name() if isinstance(self.btnOrder._anim_col1, QColor) else str(self.btnOrder._anim_col1)
-                c2 = self.btnOrder._anim_col2.name() if isinstance(self.btnOrder._anim_col2, QColor) else str(self.btnOrder._anim_col2)
-                grad_str = f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {c1}, stop:1 {c2})"
-                
-                self.btnOrder.setStyleSheet(
-                    f"color: {self.theme.core_widgets_btntext};"
-                    f"border: 2px solid {border_col};"
-                    f"outline: none; border-radius: 12px; text-align: center;"
-                    f"background: {grad_str};"
-                )
-            except RuntimeError:
-                return
+        if self.animator:
+            self.animator.animateGradient(
+                self.btnOrder,
+                start_bg1,
+                end_bg1,
+                start_bg2,
+                end_bg2,
+                duration=200,
+                direction="diagonal",
+                extra_style_fn=_format_btn_grad,
+            )
 
-        # Dual QVariantAnimations for the two gradient stops
-        self.btnOrder._bg_anim1 = QVariantAnimation(self.btnOrder)
-        self.btnOrder._bg_anim1.setDuration(200)
-        self.btnOrder._bg_anim1.setStartValue(QColor(start_bg1))
-        self.btnOrder._bg_anim1.setEndValue(QColor(end_bg1))
-        self.btnOrder._bg_anim1.valueChanged.connect(lambda val: setattr(self.btnOrder, '_anim_col1', val) or update_button_gradient())
-
-        self.btnOrder._bg_anim2 = QVariantAnimation(self.btnOrder)
-        self.btnOrder._bg_anim2.setDuration(200)
-        self.btnOrder._bg_anim2.setStartValue(QColor(start_bg2))
-        self.btnOrder._bg_anim2.setEndValue(QColor(end_bg2))
-        self.btnOrder._bg_anim2.valueChanged.connect(lambda val: setattr(self.btnOrder, '_anim_col2', val) or update_button_gradient())
-
-        self.btnOrder._bg_anim1.start()
-        self.btnOrder._bg_anim2.start()
-
-        # Trigger project sorting update
-        self.sortProjects(getattr(self, '_last_sort_criteria', 'name'))
+        self.sortProjects(getattr(self, "_last_sort_criteria", "name"))
 
     def sortProjects(self, criteria):
         """Sorts the saved projects list based on chosen criteria and direction."""
         self._last_sort_criteria = criteria
-        all_projects = load_projects_from_json()
+        all_projects = self.json_handler.load_projects_from_json()
+        if not all_projects:
+            return
+
         active_projects = [p for p in all_projects if not getattr(p, 'is_archived', False)]
 
         if criteria == "name":
@@ -1002,4 +966,4 @@ class ProjectListPage(QWidget):
                     dummy.setStyleSheet("background: transparent; border: none;")
                     self.projectsGrid.addWidget(dummy, row, c)
         else:
-            self.emptyProjectsList()
+            self.noProjectsView()

@@ -1125,16 +1125,16 @@ class CustomDropdown(QComboBox):
                 f"QComboBox::drop-down {{"
                 f"    subcontrol-origin: padding; subcontrol-position: top right;"
                 f"    width: 28px;"
-                f"    border-left: 2px solid {self.theme.core_widgets_border};"
+                f"    background-color: {self.theme.core_widgets_gentext};"
+                # f"    border-left: 2px solid {self.theme.core_widgets_border};"
                 f"    border-top-right-radius: 7px;"
                 f"    border-bottom-right-radius: 7px;"
-                f"    background: transparent;"
                 f"}}"
                 f"QComboBox::down-arrow {{" # TODO: Replace with custom image
                 f"    image: none;"
                 f"    border-left: 5px solid transparent;"
                 f"    border-right: 5px solid transparent;"
-                f"    border-top: 6px solid {self.theme.core_widgets_gentext};"
+                f"    border-top: 6px solid {self.theme.core_widgets_border};"
                 f"    margin-right: 2px;"
                 f"}}"
                 f"QComboBox QAbstractItemView {{"
@@ -1182,6 +1182,64 @@ class CustomDropdown(QComboBox):
             | Qt.WindowType.NoDropShadowWindowHint
         )
         self.view().window().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+class ColourBubble(QWidget):
+    """Circular colour swatch preview paired with a label."""
+    def __init__(self, bg_css: str, hex_text: str = "", controller=None, circle_size: int = 80, parent: Optional[QWidget] = None,):
+        super().__init__(parent)
+        self.controller = controller
+        self.theme = getattr(self.controller, "current_theme", Themes.THEME_DEFAULT)
+        self.active_font = getattr(self.controller, "activeJetFamFont", "Arial")
+        self.circle_size = circle_size
+
+        self.setStyleSheet("background: transparent; border: none;")
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+
+        self.circle = QWidget(self)
+        self.circle.setFixedSize(self.circle_size, self.circle_size)
+        self.circle.setStyleSheet(
+            f"{bg_css}"
+            f"border: 3px solid {self.theme.core_widgets_border};"
+            f"border-radius: {self.circle_size // 2}px; outline: none;"
+        )
+
+        self.label = QLabel(hex_text, self)
+        self.label.setFont(QFont(self.active_font, 12))
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setStyleSheet(
+            f"color: {self.theme.core_widgets_gentext}; "
+            f"background: transparent; border: none; outline: none;"
+        )
+
+        layout.addWidget(self.circle, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.label, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addStretch()
+
+    @staticmethod
+    def make_blank_bubble_slot(circle_size: int = 80, parent: Optional[QWidget] = None,) -> QWidget:
+        """Transparent placeholder widget matching ColourBubble's geometry."""
+        slot = QWidget(parent)
+        slot.setStyleSheet("background: transparent; border: none;")
+
+        layout = QVBoxLayout(slot)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+
+        spacer_circle = QWidget(slot)
+        spacer_circle.setFixedSize(circle_size, circle_size)
+        spacer_circle.setStyleSheet("background: transparent; border: none;")
+
+        spacer_label = QLabel("", slot)
+        spacer_label.setFont(QFont("Arial", 12))
+        spacer_label.setStyleSheet("background: transparent; border: none;")
+
+        layout.addWidget(spacer_circle, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(spacer_label, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addStretch()
+        return slot
 
 class _NoFocusRectStyle(QProxyStyle):
     """Prevents Qt from painting dotted focus rectangles on dropdown popup items."""
@@ -1518,7 +1576,8 @@ class TooltipInterceptor(QObject):
 
 # Misc
 class SmoothGradientWidget(QWidget):
-    """Custom widget rendering smooth diagonal gradients to eliminate colour banding"""
+    """Custom widget rendering smooth diagonal gradients to eliminate colour banding.
+    (P.S. effectiveness dictated by input colours.)"""
     def __init__(self, hex1, hex2, border_colour="black", border_width=4, parent=None):
         super().__init__(parent)
         self.c1 = QColor(hex1)

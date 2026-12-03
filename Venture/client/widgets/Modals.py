@@ -95,6 +95,12 @@ class CreateProjectOverlay(QWidget):
         self.yearDropdown.addItems(years)
         self.yearDropdown.setFont(label_font)
 
+        popup_style = getattr(self.controller, "_popup_style", None) # fix for outlines
+        for dropdown in (self.monthDropdown, self.dayDropdown, self.yearDropdown):
+            if popup_style is not None and dropdown.view() is not None:
+                dropdown.view().setStyle(popup_style)
+                dropdown.view().window().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
         deadlineComboLayout.addWidget(self.monthDropdown, 2)
         deadlineComboLayout.addWidget(self.dayDropdown, 1)
         deadlineComboLayout.addWidget(self.yearDropdown, 2)
@@ -371,10 +377,23 @@ class CreateProjectOverlay(QWidget):
     def closeOverlay(self):
         if self.parent():
             self.parent().removeEventFilter(self)
+
+        for attr in ("monthDropdown", "dayDropdown", "yearDropdown", "weightInput"):
+            widget = getattr(self, attr, None)
+            if widget is not None:
+                try:
+                    widget.hidePopup()
+                    widget.clearFocus()
+                except RuntimeError:
+                    pass
+
         if self.animator:
-            self.fadeOutAnim = self.animator.animateOpacity(self, 1.0, 0.0, duration=300, on_finished=self.deleteLater)
+            self.fadeOutAnim = self.animator.animateOpacity(
+                self, 1.0, 0.0, duration=300, on_finished=self.deleteLater
+            )
         else:
             self.deleteLater()
+
         if self.controller:
             self.controller.is_modal_active = False
 
@@ -593,21 +612,24 @@ class CreateTaskOverlay(QWidget):
             deadlineComboLayout.setContentsMargins(0, 0, 0, 0)
             deadlineComboLayout.setSpacing(10)
 
-            self.monthDropdown = QComboBox()
+            self.monthDropdown = CustomDropdown(controller=self.controller)
             self.monthDropdown.addItems(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
             self.monthDropdown.setFont(label_font)
-            self.monthDropdown.setStyleSheet(dropdownStyle)
 
-            self.dayDropdown = QComboBox()
+            self.dayDropdown = CustomDropdown(controller=self.controller)
             self.dayDropdown.setFont(label_font)
-            self.dayDropdown.setStyleSheet(dropdownStyle)
 
-            self.yearDropdown = QComboBox()
+            self.yearDropdown = CustomDropdown(controller=self.controller)
             current_year = datetime.date.today().year
             years = [str(y) for y in range(current_year, current_year + 11)]
             self.yearDropdown.addItems(years)
             self.yearDropdown.setFont(label_font)
-            self.yearDropdown.setStyleSheet(dropdownStyle)
+
+            popup_style = getattr(self.controller, "_popup_style", None)
+            for dropdown in (self.monthDropdown, self.dayDropdown, self.yearDropdown):
+                if popup_style is not None and dropdown.view() is not None:
+                    dropdown.view().setStyle(popup_style)
+                    dropdown.view().window().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
             deadlineComboLayout.addWidget(self.monthDropdown, 2)
             deadlineComboLayout.addWidget(self.dayDropdown, 1)
@@ -815,10 +837,23 @@ class CreateTaskOverlay(QWidget):
     def closeOverlay(self):
         if self.parent():
             self.parent().removeEventFilter(self)
+
+        for attr in ("monthDropdown", "dayDropdown", "yearDropdown", "weightInput"):
+            widget = getattr(self, attr, None)
+            if widget is not None:
+                try:
+                    widget.hidePopup()
+                    widget.clearFocus()
+                except RuntimeError:
+                    pass
+
         if self.animator:
-            self.fadeOutAnim = self.animator.animateOpacity(self, 1.0, 0.0, duration=300, on_finished=self.deleteLater)
+            self.fadeOutAnim = self.animator.animateOpacity(
+                self, 1.0, 0.0, duration=300, on_finished=self.deleteLater
+            )
         else:
             self.deleteLater()
+
         if self.controller:
             self.controller.is_modal_active = False
 
@@ -983,9 +1018,22 @@ class ConfirmActionOverlay(QWidget):
     def closeOverlay(self):
         if self.parent():
             self.parent().removeEventFilter(self)
+
+        for attr in ("monthDropdown", "dayDropdown", "yearDropdown", "weightInput"):
+            widget = getattr(self, attr, None)
+            if widget is not None:
+                try:
+                    widget.hidePopup()
+                    widget.clearFocus()
+                except RuntimeError:
+                    pass
+
         if self.animator:
-            self.fadeOutAnim = self.animator.animateOpacity(self, 1.0, 0.0, duration=300, on_finished=self.deleteLater)
+            self.fadeOutAnim = self.animator.animateOpacity(
+                self, 1.0, 0.0, duration=300, on_finished=self.deleteLater
+            )
         else:
             self.deleteLater()
+
         if self.controller:
             self.controller.is_modal_active = False

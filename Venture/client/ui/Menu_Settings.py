@@ -1,8 +1,11 @@
 import Themes, Protocols
 from typing import Optional
-from CustomWidgets import HoverButton, CustomDropdown, SmoothGradientWidget, _NoFocusRectStyle, get_resolved_icon_path, tint_pixmap
+from CustomWidgets import (
+    HoverButton, CustomDropdown, ColourBubble, 
+    SmoothGradientWidget, RoundedScrollBar, _NoFocusRectStyle, 
+    get_resolved_icon_path, tint_pixmap)
 from PyQt6.QtCore import Qt, QEvent, QPoint, QSize
-from PyQt6.QtWidgets import QApplication, QWidget, QLabel, QSizePolicy, QTabWidget, QVBoxLayout, QHBoxLayout, QGridLayout
+from PyQt6.QtWidgets import QApplication, QFrame, QWidget, QLabel, QSizePolicy, QTabWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea
 from PyQt6.QtGui import QColor, QFont, QPixmap, QIcon
 
 class SettingsPage(QWidget):
@@ -31,6 +34,7 @@ class SettingsPage(QWidget):
         mainLayout.setContentsMargins(20,20,20,20)
         mainLayout.setSpacing(15)
 
+        # Reusables
         sectionSS = (
             f"color: {self.theme.core_widgets_gentext};"
             f"background-color: {self.theme.core_bg_lists if self.theme.core_bg_lists else 'rgba(10, 10, 10, 0.5)'};"
@@ -42,9 +46,30 @@ class SettingsPage(QWidget):
             f"border: 3px solid {self.theme.core_widgets_border}; border-radius: 20px; outline: none;"
         )
 
-        self._popup_style = _NoFocusRectStyle(QApplication.style())
-
         # Colours & Themes section
+        def build_colour_bubbles(attr_name: str, parent_widget: Optional[QWidget] = None) -> list[QWidget]:
+            val = getattr(self.theme, attr_name, None)
+            circle_size = 80
+            grad_circle_size = 64
+
+            if isinstance(val, Themes.GradientColourLayer):
+                grad_css = (
+                    f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, "
+                    f"stop:0.2 {val.hex1}, stop:0.8 {val.hex2});"
+                )
+                return [
+                    ColourBubble(grad_css, "", controller=self.controller, circle_size=grad_circle_size, parent=parent_widget),
+                    ColourBubble(f"background-color: {val.hex1};", val.hex1, controller=self.controller, circle_size=circle_size, parent=parent_widget),
+                    ColourBubble(f"background-color: {val.hex2};", val.hex2, controller=self.controller, circle_size=circle_size, parent=parent_widget),
+                ]
+
+            hex_val = val if isinstance(val, str) and val else "transparent"
+            return [
+                ColourBubble.make_blank_bubble_slot(circle_size=circle_size, parent=parent_widget),
+                ColourBubble.make_blank_bubble_slot(circle_size=circle_size, parent=parent_widget),
+                ColourBubble(f"background-color: {hex_val};", hex_val, controller=self.controller, circle_size=circle_size, parent=parent_widget),
+            ]
+        
         themeSection = QWidget(self)
         themeSection.setStyleSheet(sectionSS)
         themeSectionLayout = QVBoxLayout(themeSection)
@@ -92,7 +117,8 @@ class SettingsPage(QWidget):
         theme_dropdown.setFixedWidth(200)
         theme_dropdown.setFont(QFont(self.activeFont, 10, QFont.Weight.Bold))
         theme_dropdown.addItems(Themes.AVAILABLE_THEMES.keys())
-        theme_dropdown.view().setStyle(self._popup_style)
+        if getattr(self.controller, "_popup_style", None) is not None:
+            theme_dropdown.view().setStyle(getattr(self.controller, "_popup_style", None))
         theme_dropdown.view().window().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
         theme_info.addWidget(theme_lbl)
@@ -101,9 +127,85 @@ class SettingsPage(QWidget):
         theme_selectLayout.addWidget(theme_iconLbl)
         theme_selectLayout.addLayout(theme_info)
 
+        # Colour Hexes
+        self.active_theme = self.controller.current_theme
+
+        theme_colourTabs = QTabWidget()
+        theme_colourTabs.setTabPosition(QTabWidget.TabPosition.West)
+        theme_colourTabs.setMovable(False)
+        theme_colourTabs.setTabsClosable(False)
+        theme_colourTabs.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        theme_colourTabs.setStyleSheet(
+            f"QTabWidget::pane {{"
+            f"  background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neutral_bg.hex1}, stop:0.8 {self.theme.core_neutral_bg.hex2});"
+            f"  border: none;"
+            f"  border-top-right-radius: 10px;"
+            f"  border-bottom-left-radius: 10px;"
+            f"  border-bottom-right-radius: 10px;"
+            f"}}"
+            f"QTabBar::tab:left {{"
+            f"  color: {self.theme.core_widgets_gentext};"
+            f"  background: {self.theme.core_neutral_bg.hex1};"
+            f"  border: 2px solid transparent;"
+            f"  border-radius: 10px;"
+            f"  padding: 10px;"
+            f"  margin-bottom: 4px;"
+            f"}}"
+            f"QTabBar::tab:left:hover {{"
+            f"  border: 2px solid {self.theme.core_widgets_border};"
+            f"}}"
+            f"QTabBar::tab:left:selected {{"
+            f"  color: {self.theme.core_widgets_btntext};"
+            f"  background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
+            f"  border: 2px solid {self.theme.core_pos_border};"
+            f"}}"
+        )
+
+        theme_tab_main = QScrollArea()
+        theme_tab_mainScrollable = QWidget(theme_tab_main)
+        theme_tab_mainScrollable.setStyleSheet("background: transparent; border: none")
+        theme_tab_mainLayout = QVBoxLayout(theme_tab_mainScrollable)
+
+        theme_tab_states = QScrollArea()
+        theme_tab_statesScrollable = QWidget(theme_tab_states)
+        theme_tab_statesScrollable.setStyleSheet("background: transparent; border: none")
+        theme_tab_statesLayout = QVBoxLayout(theme_tab_statesScrollable)
+        # theme_tab_statesLayout.addLayout()
+
+        theme_tab_projects = QScrollArea()
+        theme_tab_projectsScrollable = QWidget(theme_tab_projects)
+        theme_tab_projectsScrollable.setStyleSheet("background: transparent; border: none")
+        theme_tab_projectsLayout = QVBoxLayout(theme_tab_projectsScrollable)
+        # theme_tab_projectsLayout.addLayout()
+
+        for tab in (theme_tab_main, theme_tab_states, theme_tab_projects):
+            tab.setWidgetResizable(True)
+            tab.setFrameShape(QFrame.Shape.NoFrame)
+            tab.setStyleSheet("background: transparent; border: none")
+            tab.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+            tab.setVerticalScrollBar(RoundedScrollBar(Qt.Orientation.Vertical, parent=tab, controller=self.controller))
+
+        theme_tab_main_rowmain = QHBoxLayout()
+        theme_tab_mainLayout.addLayout(theme_tab_main_rowmain)
+        for bubble in build_colour_bubbles("core_bg_side", theme_tab_mainScrollable):
+            theme_tab_main_rowmain.addWidget(bubble)
+
+        theme_tab_main_rowcard = QHBoxLayout()
+        theme_tab_mainLayout.addLayout(theme_tab_main_rowcard)
+        for bubble in build_colour_bubbles("core_bg_side", theme_tab_mainScrollable):
+            theme_tab_main_rowcard.addWidget(bubble)
+
+        theme_tab_main.setWidget(theme_tab_mainScrollable)
+        theme_tab_states.setWidget(theme_tab_statesScrollable)
+        theme_tab_projects.setWidget(theme_tab_projectsScrollable)
+
+        theme_colourTabs.addTab(theme_tab_main, "MAIN")
+        theme_colourTabs.addTab(theme_tab_states, "STATES")
+        theme_colourTabs.addTab(theme_tab_projects, "PROJECTS")
+
         themeSectionLayout.addWidget(theme_titleLbl, 0)
         themeSectionLayout.addWidget(theme_selectContainer, 0, Qt.AlignmentFlag.AlignHCenter)
-        themeSectionLayout.addStretch(1)
+        themeSectionLayout.addWidget(theme_colourTabs)
 
         # Accessibility
         righthandSections = QVBoxLayout()

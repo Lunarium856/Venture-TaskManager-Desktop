@@ -10,7 +10,7 @@ sys.path.append(os.path.join(client_dir, 'core'))
 sys.path.append(os.path.join(client_dir, 'data'))
 
 import AnimationHandler, SettingsHandler, JSONHandler, Menu_ProjectList, Menu_About, Menu_Archive, Menu_Calendar, Menu_Tags, Menu_Settings, Themes
-from CustomWidgets import CustomStackedWidget, ToastNotification, TooltipInterceptor
+from CustomWidgets import CustomStackedWidget, ToastNotification, TooltipInterceptor, _NoFocusRectStyle
 from PyQt6.QtCore import Qt, QCoreApplication, QSize, QTimer, QObject, QEvent
 from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel, QWidget, QVBoxLayout, QHBoxLayout, QPushButton
 from PyQt6.QtGui import QIcon, QColor, QFont, QFontDatabase, QBrush, QPalette, QLinearGradient
@@ -32,10 +32,12 @@ class MainController(QMainWindow):
         app_icon = os.path.join(root_dir, 'assets', 'icons', 'core', 'icon_core_appicon.png')
         self.setWindowIcon(QIcon(app_icon))
 
-        self.is_modal_active = False
         self.settingsFunctions = SettingsHandler.Settings(self)
         self.animator = AnimationHandler.Animator()
         self.json_handler = JSONHandler.JSONHandler()
+
+        self.is_modal_active = False
+        self._popup_style = _NoFocusRectStyle(QApplication.style())
 
         # Theme Loading
         if not self.settingsFunctions.value("theme"):

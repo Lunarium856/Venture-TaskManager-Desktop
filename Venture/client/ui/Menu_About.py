@@ -17,7 +17,7 @@ class AboutPage(QWidget):
 
         self.viewContainer = QWidget(self)
         self.viewContainer.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.core_bg_side.hex1}, stop:1 {self.theme.core_bg_side.hex2});"
+            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.sidebar_bg.hex1}, stop:1 {self.theme.sidebar_bg.hex2});"
             f"border: none;"
         )
 

@@ -106,7 +106,7 @@ class MainController(QMainWindow):
         self.sidebarLayout.setContentsMargins(0, 30, 0, 50)
         self.sidebarLayout.setSpacing(20)
         self.sidebarWidget.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.current_theme.core_bg_side.hex1}, stop:1 {self.current_theme.core_bg_side.hex2});"
+            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.current_theme.sidebar_bg.hex1}, stop:1 {self.current_theme.sidebar_bg.hex2});"
             "padding: 0px;"
         )
         self.sidebarWidth = 280
@@ -116,7 +116,7 @@ class MainController(QMainWindow):
 
         self.label_appname = QLabel("Venture", self)
         self.label_appname.setFont(QFont(self.activeMagFont, 42))
-        self.label_appname.setStyleSheet(f"color: {self.current_theme.core_widgets_gentext} ; border: none; background: transparent;")
+        self.label_appname.setStyleSheet(f"color: {self.current_theme.core_text} ; border: none; background: transparent;")
         self.label_appname.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
         self.sidebar_button_main = QPushButton(" Projects", self)
@@ -144,7 +144,7 @@ class MainController(QMainWindow):
                     button.setIcon(QIcon(icon))
                     button.setIconSize(QSize(24, 24))
                     button.setCursor(Qt.CursorShape.PointingHandCursor)
-                    init_color = QColor(f"{self.current_theme.sidebar_activebtn}") if button == self.activeButton else QColor(f"{self.current_theme.sidebar_neutralbtn}")
+                    init_color = QColor(f"{self.current_theme.core_hltext}") if button == self.activeButton else QColor(f"{self.current_theme.sidebar_text}")
                     self.animator.runAnimation(button, "icon", QColor("#000000"), init_color, duration=1)  # 000000 used as baseline placeholder colour upon init
                 except IndexError: pass
 
@@ -154,12 +154,12 @@ class MainController(QMainWindow):
             button.setMaximumWidth(260)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.setStyleSheet(
-                f"color: {self.current_theme.sidebar_neutralbtn};"
-                f"border: 2px solid {self.current_theme.sidebar_neutralbtn_border};"
+                f"color: {self.current_theme.sidebar_text};"
+                f"border: 2px solid {self.current_theme.sidebar_border};"
                 f"outline: none;"
                 f"text-align: left;"
                 f"padding: 8px 12px;"
-                f"background: {self.current_theme.sidebar_neutralbtn_bg};"
+                f"background: {self.current_theme.sidebar_bg_btn};"
                 f"border-radius: 12px;"
             )
             self.sidebarButtonLayout.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
@@ -200,9 +200,9 @@ class MainController(QMainWindow):
         self.stackedWidget.addWidget(self.page_calendar)
         self.pages["Calendar"] = self.page_calendar
 
-        self.page_tags = Menu_Tags.TagsPage(self)
-        self.stackedWidget.addWidget(self.page_tags)
-        self.pages["Tags"] = self.page_tags
+        # self.page_tags = Menu_Tags.TagsPage(self)
+        # self.stackedWidget.addWidget(self.page_tags)
+        # self.pages["Tags"] = self.page_tags
 
         self.page_archive = Menu_Archive.ArchivePage(self)
         self.stackedWidget.addWidget(self.page_archive)
@@ -221,7 +221,7 @@ class MainController(QMainWindow):
             self.page_about: 0,            # bottom
             self.page_settings: 1,
             self.page_archive: 2,
-            self.page_tags: 3,
+            # self.page_tags: 3,
             self.page_calendar: 4,
             self.page_project_list: 5,     # top
         }
@@ -319,34 +319,34 @@ class MainController(QMainWindow):
         for btn in self.sidebarBtnList:
             if btn != self.activeButton:
                 btn.setStyleSheet(
-                    f"color: {self.current_theme.sidebar_neutralbtn};"
-                    f"border: 2px solid {self.current_theme.sidebar_neutralbtn_border}; "
+                    f"color: {self.current_theme.sidebar_text};"
+                    f"border: 2px solid {self.current_theme.sidebar_border}; "
                     f"outline: none; text-align: left; padding: 8px 12px; "
-                    f"background: {self.current_theme.sidebar_neutralbtn_bg}; border-radius: 12px;"
+                    f"background: {self.current_theme.sidebar_bg_btn}; border-radius: 12px;"
                 )
-                self.animator.runAnimation(btn, "icon", QColor(f"{self.current_theme.sidebar_activebtn}"), QColor(f"{self.current_theme.sidebar_neutralbtn}"), duration=1)
+                self.animator.runAnimation(btn, "icon", QColor(f"{self.current_theme.core_hltext}"), QColor(f"{self.current_theme.sidebar_text}"), duration=1)
                 btn.installEventFilter(self)
 
         self.animator.animateOnHover(
             old_btn,
             ["text", "icon", "background", "border"],
             [
-                QColor(f"{self.current_theme.sidebar_activebtn}"), 
-                QColor(f"{self.current_theme.sidebar_activebtn}"), 
-                QColor(f"{self.current_theme.sidebar_highlightedbtn_bg}"), 
-                QColor(f"{self.current_theme.sidebar_highlightedbtn_border}")
+                QColor(f"{self.current_theme.core_hltext}"), 
+                QColor(f"{self.current_theme.core_hltext}"), 
+                QColor(f"{self.current_theme.sidebar_hover_text}"), 
+                QColor(f"{self.current_theme.sidebar_hover_bg}")
             ],
             [
-                QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                QColor(f"{self.current_theme.sidebar_neutralbtn_bg}"), 
-                QColor(f"{self.current_theme.sidebar_neutralbtn_border}")
+                QColor(f"{self.current_theme.sidebar_text}"), 
+                QColor(f"{self.current_theme.sidebar_text}"), 
+                QColor(f"{self.current_theme.sidebar_bg_btn}"), 
+                QColor(f"{self.current_theme.sidebar_border}")
             ],
             duration=200
         )
         old_btn.setStyleSheet(
-            f"color: {self.current_theme.sidebar_neutralbtn};"
-            f"border: 2px solid {self.current_theme.sidebar_neutralbtn_border};"
+            f"color: {self.current_theme.sidebar_text};"
+            f"border: 2px solid {self.current_theme.sidebar_border};"
             "outline: none; text-align: left; padding: 8px 12px;"
             "background: transparent; border-radius: 12px;"
         )
@@ -356,16 +356,16 @@ class MainController(QMainWindow):
             new_active_btn,
             ["text", "icon", "background", "border"],
             [
-                QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                QColor(f"{self.current_theme.sidebar_neutralbtn_bg}"), 
-                QColor(f"{self.current_theme.sidebar_neutralbtn_border}")
+                QColor(f"{self.current_theme.sidebar_text}"), 
+                QColor(f"{self.current_theme.sidebar_text}"), 
+                QColor(f"{self.current_theme.sidebar_bg_btn}"), 
+                QColor(f"{self.current_theme.sidebar_border}")
             ],
             [
-                QColor(f"{self.current_theme.sidebar_activebtn}"), 
-                QColor(f"{self.current_theme.sidebar_activebtn}"), 
-                QColor(f"{self.current_theme.sidebar_highlightedbtn_bg}"), 
-                QColor(f"{self.current_theme.sidebar_highlightedbtn_border}")
+                QColor(f"{self.current_theme.core_hltext}"), 
+                QColor(f"{self.current_theme.core_hltext}"), 
+                QColor(f"{self.current_theme.sidebar_hover_bg}"), 
+                QColor(f"{self.current_theme.sidebar_hover_border}")
             ],
             duration=200
         )
@@ -374,12 +374,12 @@ class MainController(QMainWindow):
     def updateActiveBtn(self, button, animate=True):
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setStyleSheet(
-            f"color: {self.current_theme.sidebar_activebtn};" 
-            f"background: {self.current_theme.sidebar_highlightedbtn_bg};"
-            f"border: 2px solid {self.current_theme.sidebar_highlightedbtn_border};"
+            f"color: {self.current_theme.core_hltext};" 
+            f"background: {self.current_theme.sidebar_hover_bg};"
+            f"border: 2px solid {self.current_theme.sidebar_hover_border};"
             f"border-radius: 12px; outline: none; text-align: left; padding: 8px 12px;"
         )
-        self.animator.runAnimation(button, "icon", QColor(f"{self.current_theme.sidebar_neutralbtn}"), QColor(f"{self.current_theme.sidebar_activebtn}"), duration=1)
+        self.animator.runAnimation(button, "icon", QColor(f"{self.current_theme.sidebar_text}"), QColor(f"{self.current_theme.core_hltext}"), duration=1)
 
     def eventFilter(self, obj: QObject, event):
         if self.is_modal_active or getattr(self.stackedWidget, 'is_animating', False):
@@ -393,24 +393,24 @@ class MainController(QMainWindow):
                     obj,
                     ["text", "icon", "background", "border"],
                     [
-                        QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_neutralbtn_bg}"), 
-                        QColor(f"{self.current_theme.sidebar_neutralbtn_border}")
+                        QColor(f"{self.current_theme.sidebar_text}"), 
+                        QColor(f"{self.current_theme.sidebar_text}"), 
+                        QColor(f"{self.current_theme.sidebar_bg_btn}"), 
+                        QColor(f"{self.current_theme.sidebar_border}")
                     ],
                     [
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn_bg}"), 
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn_border}")
+                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
+                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
+                        QColor(f"{self.current_theme.sidebar_hover_bg}"), 
+                        QColor(f"{self.current_theme.sidebar_hover_border}")
                     ],
                     duration=200
                 )
                 anim.finished.connect(lambda: obj.setStyleSheet(
-                    f"color: {self.current_theme.sidebar_highlightedbtn};"
-                    f"border: 2px solid {self.current_theme.sidebar_highlightedbtn_border};"
+                    f"color: {self.current_theme.sidebar_hover_text};"
+                    f"border: 2px solid {self.current_theme.sidebar_hover_border};"
                     f"outline: none; text-align: left; padding: 8px 12px;"
-                    f"background: {self.current_theme.sidebar_highlightedbtn_bg};"
+                    f"background: {self.current_theme.sidebar_hover_bg};"
                     f"border-radius: 12px;"
                 ))
                 return True
@@ -419,24 +419,24 @@ class MainController(QMainWindow):
                     obj,
                     ["text", "icon", "background", "border"],
                     [
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn_bg}"), 
-                        QColor(f"{self.current_theme.sidebar_highlightedbtn_border}")
+                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
+                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
+                        QColor(f"{self.current_theme.sidebar_hover_bg}"), 
+                        QColor(f"{self.current_theme.sidebar_hover_border}")
                     ],
                     [
-                        QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_neutralbtn}"), 
-                        QColor(f"{self.current_theme.sidebar_neutralbtn_bg}"), 
-                        QColor(f"{self.current_theme.sidebar_neutralbtn_border}")
+                        QColor(f"{self.current_theme.sidebar_text}"), 
+                        QColor(f"{self.current_theme.sidebar_text}"), 
+                        QColor(f"{self.current_theme.sidebar_bg_btn}"), 
+                        QColor(f"{self.current_theme.sidebar_border}")
                     ],
                     duration=200
                 )
                 anim.finished.connect(lambda: obj.setStyleSheet(
-                    f"color: {self.current_theme.sidebar_neutralbtn};"
-                    f"border: 2px solid {self.current_theme.sidebar_neutralbtn_border};"
+                    f"color: {self.current_theme.sidebar_text};"
+                    f"border: 2px solid {self.current_theme.sidebar_border};"
                     f"outline: none; text-align: left; padding: 8px 12px;"
-                    f"background: {self.current_theme.sidebar_neutralbtn_bg};"
+                    f"background: {self.current_theme.sidebar_bg_btn};"
                     f"border-radius: 12px;"
                 ))
                 return True
@@ -444,8 +444,8 @@ class MainController(QMainWindow):
 
     def setBGColour(self):
         gradient = QLinearGradient(0, 0, self.width(), self.height())
-        gradient.setColorAt(0.0, QColor(f"{self.current_theme.core_bg_main.hex1}"))
-        gradient.setColorAt(1.0, QColor(f"{self.current_theme.core_bg_main.hex2}"))
+        gradient.setColorAt(0.0, QColor(f"{self.current_theme.core_main_bg.hex1}"))
+        gradient.setColorAt(1.0, QColor(f"{self.current_theme.core_main_bg.hex2}"))
         palette = self.palette()
         palette.setBrush(QPalette.ColorRole.Window, QBrush(gradient))
         self.setPalette(palette)

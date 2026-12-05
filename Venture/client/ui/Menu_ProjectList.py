@@ -30,8 +30,8 @@ class ProjectDetailPage(QWidget):
 
     def page_ui(self):
         self.viewContainer = SmoothGradientWidget(
-            self.theme.core_bg_main.hex1,
-            self.theme.core_bg_main.hex2,
+            self.theme.core_main_bg.hex1,
+            self.theme.core_main_bg.hex2,
             border_colour="black",
             border_width=4,
             parent=self
@@ -50,8 +50,8 @@ class ProjectDetailPage(QWidget):
         headerWidget = QWidget()
         headerWidget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         headerWidget.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
-            f"border: 3px solid {self.theme.core_widgets_border}; border-radius: 15px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.core_header_bg.hex1}, stop:1 {self.theme.core_header_bg.hex2});"
+            f"border: 3px solid {self.theme.core_border}; border-radius: 15px;"
         )
         headerLayout = QVBoxLayout(headerWidget)
         headerLayout.setContentsMargins(20, 16, 20, 16)
@@ -70,12 +70,12 @@ class ProjectDetailPage(QWidget):
             pixmap = QPixmap(resolved_icon)
             if not pixmap.isNull():
                 scaledPM = pixmap.scaled(QSize(64,64), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-                tintedPM = tint_pixmap(scaledPM, QColor(self.theme.project_text))
+                tintedPM = tint_pixmap(scaledPM, QColor(self.theme.card_project_text))
                 self.headerIcon.setPixmap(tintedPM)
         elif isinstance(self.project.icon, QIcon):
             pixmap = self.project.icon.pixmap(QSize(64,64))
             if not pixmap.isNull():
-                tintedPM = tint_pixmap(pixmap, QColor(self.theme.project_text))
+                tintedPM = tint_pixmap(pixmap, QColor(self.theme.card_project_text))
                 self.headerIcon.setPixmap(tintedPM)
         self.headerIcon.setStyleSheet("background: transparent; border: none;")
 
@@ -86,18 +86,18 @@ class ProjectDetailPage(QWidget):
         self.titleLbl = QLabel(self.project.name)
         self.titleLbl.setFont(QFont(self.activeFont, 22, QFont.Weight.Bold))
         self.titleLbl.setWordWrap(True)
-        self.titleLbl.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; border: none; background: transparent;")
+        self.titleLbl.setStyleSheet(f"color: {self.theme.core_hltext}; border: none; background: transparent;")
         
         self.descLbl = QLabel(self.project.desc)
         self.descLbl.setFont(QFont(self.activeFont, 12, QFont.Weight.Light))
         self.descLbl.setWordWrap(True)
-        self.descLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        self.descLbl.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
         deadline_str = getattr(self.project, 'deadline', "No Deadline")
         readable_deadline = self.json_handler.parse_deadline_to_readable(deadline_str)
         self.deadlineLabel = QLabel(f"Deadline: {readable_deadline}")
         self.deadlineLabel.setFont(QFont(self.activeFont, 10, QFont.Weight.Bold))
-        self.deadlineLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+        self.deadlineLabel.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
         
         textColLayout.addWidget(self.titleLbl)
         textColLayout.addWidget(self.descLbl)
@@ -146,7 +146,7 @@ class ProjectDetailPage(QWidget):
         self.headerPercentLabel.setFixedWidth(64)
         self.headerPercentLabel.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.headerPercentLabel.setStyleSheet(
-            f"color: {self.theme.project_text if percentValue < 100 else self.theme.core_pos_bg.hex2};"
+            f"color: {self.theme.card_project_text if percentValue < 100 else self.theme.state_pos_bg.hex2};"
             "background: transparent; border: none;"
         )
 
@@ -158,10 +158,10 @@ class ProjectDetailPage(QWidget):
         self.headerProgBar.setFixedHeight(10)
         self.headerProgBar.setStyleSheet(
             "QProgressBar {"
-            f"border: 2px solid {self.theme.core_widgets_border}; border-radius: 4px; background-color: {self.theme.core_widgets_border};"
+            f"border: 2px solid {self.theme.core_border}; border-radius: 4px; background-color: {self.theme.core_border};"
             "}"
             "QProgressBar::chunk {"
-            f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {self.theme.project_progress.hex1}, stop:0.9 {self.theme.project_progress.hex2});"
+            f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {self.theme.card_progress.hex1}, stop:0.9 {self.theme.card_progress.hex2});"
             "   border-radius: 2px; }"
         )
         
@@ -174,7 +174,7 @@ class ProjectDetailPage(QWidget):
         tasksHeaderRow = QHBoxLayout()
         tasksHeader = QLabel("PROJECT TASKS")
         tasksHeader.setFont(QFont(self.activeFont, 16, QFont.Weight.Bold))
-        tasksHeader.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+        tasksHeader.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
         tasksHeaderRow.addWidget(tasksHeader)
 
         # New Task Button
@@ -183,12 +183,12 @@ class ProjectDetailPage(QWidget):
             btn_newTask.setObjectName("createNewTask")
             btn_newTask.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
             btn_newTask.setStyleSheet(
-                f"color: {self.theme.core_widgets_btntext};"
-                f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-                f"border: 2px solid {self.theme.core_pos_border}; border-radius: 12px;"
+                f"color: {self.theme.core_buttontext};"
+                f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
+                f"border: 2px solid {self.theme.state_pos_border}; border-radius: 12px;"
                 "padding: 6px;"
             )
-            btn_newTask.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+            btn_newTask.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
             btn_newTask.clicked.connect(self.createNewTask)
             tasksHeaderRow.addWidget(btn_newTask)
         tasksHeaderRow.addStretch()
@@ -197,7 +197,7 @@ class ProjectDetailPage(QWidget):
         # Project Tasks Label & Button
         tasksContainerWidget = QWidget(self)
         tasksContainerWidget.setStyleSheet(
-            f"background-color: {self.theme.core_bg_lists if self.theme.core_bg_lists else 'rgba(10, 10, 10, 0.5)'};"
+            f"background-color: {self.theme.core_panel_bg if self.theme.core_panel_bg else 'rgba(10, 10, 10, 0.5)'};"
             f"border: none; border-radius: 20px;"
         )
         tasksContainerLayout = QHBoxLayout(tasksContainerWidget)
@@ -242,12 +242,12 @@ class ProjectDetailPage(QWidget):
         self.btnBack.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
         self.btnBack.setFixedHeight(45)
         self.btnBack.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext};"
-            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext};"
+            f"border: 3px solid {self.theme.state_pos_border}; border-radius: 18px;"
             f"outline: none;"
         )
-        self.btnBack.setHoverData(["border"], [self.theme.core_neutral_border], [self.theme.core_neutral_border_hover])
+        self.btnBack.setHoverData(["border"], [self.theme.state_neutral_border], [self.theme.state_neutral_border_hover])
         self.btnBack.clicked.connect(self.controller.returnToProjects)
         projectActionsLayout.addWidget(self.btnBack)
 
@@ -262,7 +262,7 @@ class ProjectDetailPage(QWidget):
         if not tasks_list:
             noTasksLbl = QLabel("Project completed, somehow with no tasks..." if self.isCompleted else "Click 'ADD TASK' to add a Task. \n Doing so will mark the project as 'In Progress'.")
             noTasksLbl.setFont(QFont(self.activeFont, 16, QFont.Weight.Bold))
-            noTasksLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+            noTasksLbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
             noTasksLbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.contentLayout.addStretch()
             self.contentLayout.addWidget(noTasksLbl)
@@ -346,12 +346,12 @@ class ProjectDetailPage(QWidget):
 
         if hasattr(self, 'headerPercentLabel') and self.headerPercentLabel:
             self.headerPercentLabel.setText(f"{new_progress_int}%")
-            target_col = self.theme.core_pos_bg.hex2 if new_progress_int >= 100 else self.theme.core_widgets_gentext
+            target_col = self.theme.state_pos_bg.hex2 if new_progress_int >= 100 else self.theme.core_text
             if self.controller.animator and new_progress_int >= 100:
                 txt_anim = self.controller.animator.createAnimation(
                     self.headerPercentLabel, "text", 
-                    self.theme.core_widgets_gentext, 
-                    self.theme.core_pos_bg.hex2, 
+                    self.theme.core_text, 
+                    self.theme.state_pos_bg.hex2, 
                     duration=300
                 )
                 if txt_anim:
@@ -398,13 +398,13 @@ class ProjectDetailPage(QWidget):
             pixmap = QPixmap(resolved_icon)
             if not pixmap.isNull():
                 scaledPM = pixmap.scaled(QSize(64, 64), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-                tintedPM = tint_pixmap(scaledPM, QColor(self.theme.project_text))
+                tintedPM = tint_pixmap(scaledPM, QColor(self.theme.card_project_text))
                 self.headerIcon.setPixmap(tintedPM)
                 return
         elif isinstance(icon_value, QIcon):
             pixmap = icon_value.pixmap(QSize(64, 64))
             if not pixmap.isNull():
-                tintedPM = tint_pixmap(pixmap, QColor(self.theme.project_text))
+                tintedPM = tint_pixmap(pixmap, QColor(self.theme.card_project_text))
                 self.headerIcon.setPixmap(tintedPM)
                 return
 
@@ -514,8 +514,8 @@ class ProjectListPage(QWidget):
     def page_ui(self):
         # Page base
         self.viewContainer = SmoothGradientWidget(
-            self.theme.core_bg_main.hex1,
-            self.theme.core_bg_main.hex2,
+            self.theme.core_main_bg.hex1,
+            self.theme.core_main_bg.hex2,
             border_colour="black",
             border_width=4,
             parent=self
@@ -533,8 +533,8 @@ class ProjectListPage(QWidget):
         # Top Row (Name & Action Buttons)
         self.topActionBar = QWidget()
         self.topActionBar.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
-            f"border: 4px solid {self.theme.core_widgets_border}; border-radius: 18px; outline: none;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_header_bg.hex1}, stop:1 {self.theme.core_header_bg.hex2});"
+            f"border: 4px solid {self.theme.core_border}; border-radius: 18px; outline: none;"
         )
         self.topActionBar.setFixedHeight(64)
         self.topActionBarLayout = QHBoxLayout(self.topActionBar)
@@ -545,7 +545,7 @@ class ProjectListPage(QWidget):
         self.pageLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.pageLabel.setFont(QFont(self.activeJetFamFont, 26, QFont.Weight.Bold))
         self.pageLabel.setStyleSheet(
-            f"color: {self.theme.core_widgets_gentext};"
+            f"color: {self.theme.core_text};"
             f"background: transparent;"
             "border: none; outline: none;"
         )
@@ -555,31 +555,31 @@ class ProjectListPage(QWidget):
         self.btnCreateProject.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
         self.btnCreateProject.setFixedSize(46, 46)
         self.btnCreateProject.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; outline: none; border-radius: 18px; text-align: center;"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_pos_border}; outline: none; border-radius: 18px; text-align: center;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
         )
         self.btnCreateProject.setToolTip("Create New Project")
         self.btnCreateProject.clicked.connect(self.createProject)
-        self.btnCreateProject.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnCreateProject.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
         self.btnTags = TagsIconButton(self, self.animator, self.theme, 46)
         self.btnTags.setFixedSize(46, 46)
         self.btnTags.setStyleSheet(self.btnTags.styleSheet() + "border-width: 3px; border-radius: 18px;")
         self.btnTags.setToolTip("Customize Item Tags")
         self.btnTags.clicked.connect(self.controller.goToTags)
-        self.btnTags.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnTags.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
         self.btnArchived = ArchiveIconButton(self, self.animator, self.theme, 46)
         self.btnArchived.setFixedSize(46, 46)
         self.btnArchived.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext};"
-            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext};"
+            f"border: 3px solid {self.theme.state_pos_border}; border-radius: 18px;"
             f"outline: none;"
         )
         self.btnArchived.setToolTip("View Archived Projects")
         self.btnArchived.clicked.connect(lambda: self.populateGrid(render_active=False))
-        self.btnArchived.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnArchived.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
         self.topActionBarLayout.addWidget(self.pageLabel)
         self.topActionBarLayout.addWidget(self.btnCreateProject)
@@ -589,7 +589,7 @@ class ProjectListPage(QWidget):
         # Project List
         self.gridContainerWidget = QWidget(self)
         self.gridContainerWidget.setStyleSheet(
-            f"background-color: {self.theme.core_bg_lists if self.theme.core_bg_lists else 'rgba(10, 10, 10, 0.5)'};"
+            f"background-color: {self.theme.core_panel_bg if self.theme.core_panel_bg else 'rgba(10, 10, 10, 0.5)'};"
             f"border: none; border-radius: 20px;"
         )
         
@@ -633,16 +633,16 @@ class ProjectListPage(QWidget):
         self.searchBar.setFont(QFont(self.activeJetFamFont, 10, QFont.Weight.Bold))
         self.searchBar.setFixedHeight(35); self.searchBar.setFixedWidth(280)
         self.searchBar.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.core_bg_side.hex1}, stop:1 {self.theme.core_bg_side.hex2});"
-            f"color: {self.theme.core_widgets_gentext};"
-            f"border: 2px solid {self.theme.core_widgets_border};"
+            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {self.theme.sidebar_bg.hex1}, stop:1 {self.theme.sidebar_bg.hex2});"
+            f"color: {self.theme.core_text};"
+            f"border: 2px solid {self.theme.core_border};"
             f"border-radius: 12px; padding-left: 8px;"  # padding for icon space
         )
 
         search_icon_path = get_resolved_icon_path("icon_core_search.png")
         if search_icon_path and os.path.exists(search_icon_path):
             pm = QPixmap(search_icon_path).scaled(16, 16, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            tinted_pm = tint_pixmap(pm, QColor(self.theme.core_widgets_gentext))
+            tinted_pm = tint_pixmap(pm, QColor(self.theme.core_text))
             search_action = QAction(QIcon(tinted_pm), "", self.searchBar)
             self.searchBar.addAction(search_action, QLineEdit.ActionPosition.LeadingPosition)
 
@@ -650,7 +650,7 @@ class ProjectListPage(QWidget):
         self.sortLabel = QLabel("SORT BY:")
         self.sortLabel.setFont(QFont(self.activeJetFamFont, 10, QFont.Weight.Bold))
         self.sortLabel.setStyleSheet(
-            f"color: {self.theme.core_widgets_gentext}; border: none; outline: none;"
+            f"color: {self.theme.core_text}; border: none; outline: none;"
         )
 
         # Sort Button
@@ -659,11 +659,11 @@ class ProjectListPage(QWidget):
         self.btnSort.setFont(QFont(self.activeJetFamFont, 10, QFont.Weight.Bold))
         self.btnSort.setFixedHeight(35); self.btnSort.setFixedWidth(110)
         self.btnSort.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext}; border: 2px solid {self.theme.core_pos_border}; outline: none; border-radius: 12px; text-align: center;"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 2px solid {self.theme.state_pos_border}; outline: none; border-radius: 12px; text-align: center;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
         )
         self.btnSort.setToolTip("Select Sort Filter")
-        self.btnSort.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnSort.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnSort.clicked.connect(self.showSortMenu)
 
         # Ascending/Descending Toggle Button
@@ -673,11 +673,11 @@ class ProjectListPage(QWidget):
         self.btnOrder.setFont(QFont(self.activeJetFamFont, 10, QFont.Weight.Bold))
         self.btnOrder.setFixedHeight(35); self.btnOrder.setFixedWidth(40)
         self.btnOrder.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext}; border: 2px solid {self.theme.core_pos_border}; outline: none; border-radius: 12px; text-align: center;"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 2px solid {self.theme.state_pos_border}; outline: none; border-radius: 12px; text-align: center;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
         )
         self.btnOrder.setToolTip("Toggle Ascending / Descending")
-        self.btnOrder.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnOrder.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnOrder.clicked.connect(self.toggleSortOrder)
 
         # Content Assembly
@@ -768,7 +768,7 @@ class ProjectListPage(QWidget):
         self.emptyProjectsAlert = QLabel("You currently have no projects.\n\nClick the '+' button above to start one.", self)
         self.emptyProjectsAlert.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
         self.emptyProjectsAlert.setStyleSheet(
-            f"color: {self.theme.core_widgets_gentext}; text-align: center; border: none; background: transparent;"
+            f"color: {self.theme.core_text}; text-align: center; border: none; background: transparent;"
         )
         self.emptyProjectsAlert.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.projectsGrid.addWidget(self.emptyProjectsAlert, 0, 0)
@@ -823,9 +823,9 @@ class ProjectListPage(QWidget):
         menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         menu.setStyleSheet(
             f"QMenu {{"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    color: {self.theme.core_widgets_gentext};"
-            f"    border: 2px solid {self.theme.core_widgets_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"    color: {self.theme.core_text};"
+            f"    border: 2px solid {self.theme.core_border};"
             f"    border-radius: 10px;"
             f"    padding: 5px;"
             f"}}"
@@ -834,8 +834,8 @@ class ProjectListPage(QWidget):
             f"    border-radius: 6px;"
             f"}}"
             f"QMenu::item:selected {{"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
-            f"    color: {self.theme.core_widgets_btntext};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"    color: {self.theme.core_buttontext};"
             f"}}"
         )
 
@@ -876,17 +876,17 @@ class ProjectListPage(QWidget):
         self.btnOrder.setText(" ↑ " if self.is_ascending else " ↓ ")
 
         if self.is_ascending:
-            start_bg1, end_bg1 = self.theme.core_neg_bg.hex1, self.theme.core_pos_bg.hex1
-            start_bg2, end_bg2 = self.theme.core_neg_bg.hex2, self.theme.core_pos_bg.hex2
-            border_col = self.theme.core_pos_border
+            start_bg1, end_bg1 = self.theme.state_neg_bg.hex1, self.theme.state_pos_bg.hex1
+            start_bg2, end_bg2 = self.theme.state_neg_bg.hex2, self.theme.state_pos_bg.hex2
+            border_col = self.theme.state_pos_border
         else:
-            start_bg1, end_bg1 = self.theme.core_pos_bg.hex1, self.theme.core_neg_bg.hex1
-            start_bg2, end_bg2 = self.theme.core_pos_bg.hex2, self.theme.core_neg_bg.hex2
-            border_col = self.theme.core_widgets_border
+            start_bg1, end_bg1 = self.theme.state_pos_bg.hex1, self.theme.state_neg_bg.hex1
+            start_bg2, end_bg2 = self.theme.state_pos_bg.hex2, self.theme.state_neg_bg.hex2
+            border_col = self.theme.core_border
 
         def _format_btn_grad(grad_str, _c1, _c2):
             return (
-                f"color: {self.theme.core_widgets_btntext};"
+                f"color: {self.theme.core_buttontext};"
                 f"border: 2px solid {border_col};"
                 f"outline: none; border-radius: 12px; text-align: center;"
                 f"background: {grad_str};"

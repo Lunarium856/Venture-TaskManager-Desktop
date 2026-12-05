@@ -18,7 +18,7 @@ class ArchivePage(QWidget):
 
         self.viewContainer = QWidget(self)
         self.viewContainer.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_bg_main.hex1}, stop:1 {self.theme.core_bg_main.hex2});"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_main_bg.hex1}, stop:1 {self.theme.core_main_bg.hex2});"
             f"border-right: 4px solid black;"
         )
 

@@ -38,9 +38,9 @@ class DayCellWidget(QWidget):
 
         is_today = (self.date == datetime.date.today())
         if is_today:
-            dayNumLbl.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; background: transparent; border: none;")
+            dayNumLbl.setStyleSheet(f"color: {self.theme.core_hltext}; background: transparent; border: none;")
         elif self.is_current_month:
-            dayNumLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+            dayNumLbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
         else:
             dayNumLbl.setStyleSheet(f"color: rgba(150, 150, 150, 0.5); background: transparent; border: none;")
 
@@ -48,7 +48,7 @@ class DayCellWidget(QWidget):
 
         # Event / Deadline badges
         badge_style_base = (
-            f"color: {self.theme.core_widgets_btntext};"
+            f"color: {self.theme.core_buttontext};"
             f"border-radius: 6px; padding: 2px 6px;"
         )
 
@@ -59,7 +59,7 @@ class DayCellWidget(QWidget):
             projBadgeLbl.setFont(QFont(self.activeFont, 9, QFont.Weight.Bold))
             projBadgeLbl.setStyleSheet(
                 badge_style_base
-                + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.project_progress.hex1}, stop:0.9 {self.theme.project_progress.hex2});"
+                + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.card_progress.hex1}, stop:0.9 {self.theme.card_progress.hex2});"
             )
             layout.addWidget(projBadgeLbl)
 
@@ -72,14 +72,14 @@ class DayCellWidget(QWidget):
             taskBadgeLbl.setFont(QFont(self.activeFont, 9, QFont.Weight.Bold))
             taskBadgeLbl.setStyleSheet(
                 badge_style_base
-                + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.9 {self.theme.core_pos_bg.hex2});"
+                + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.9 {self.theme.state_pos_bg.hex2});"
             )
             layout.addWidget(taskBadgeLbl)
 
         # Cell styling
         bg_opacity = "0.35" if is_today else ("0.15" if self.is_current_month else "0.05")
-        self.resting_border = self.theme.core_pos_bg.hex2 if is_today else self.theme.sidebar_neutralbtn_border
-        self.hover_border = self.theme.core_pos_border_hover
+        self.resting_border = self.theme.state_pos_bg.hex2 if is_today else self.theme.sidebar_border
+        self.hover_border = self.theme.state_pos_border_hover
 
         self.setStyleSheet(
             "QWidget#DayCellWidget {"
@@ -148,8 +148,8 @@ class CalendarPage(QWidget):
         self.current_date = datetime.date.today()
 
         self.viewContainer = SmoothGradientWidget(
-            self.theme.core_bg_main.hex1,
-            self.theme.core_bg_main.hex2,
+            self.theme.core_main_bg.hex1,
+            self.theme.core_main_bg.hex2,
             border_colour="black",
             border_width=4,
             parent=self
@@ -166,8 +166,8 @@ class CalendarPage(QWidget):
         # Header Row: Navigation & Title
         headerRowWidget = QWidget()
         headerRowWidget.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_tertiary_bg.hex1}, stop:1 {self.theme.core_tertiary_bg.hex2});"
-            f"border: 4px solid {self.theme.core_widgets_border}; border-radius: 18px; outline: none;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_header_bg.hex1}, stop:1 {self.theme.core_header_bg.hex2});"
+            f"border: 4px solid {self.theme.core_border}; border-radius: 18px; outline: none;"
         )
         headerRowWidget.setFixedHeight(64)
         headerRow = QHBoxLayout(headerRowWidget)
@@ -177,27 +177,27 @@ class CalendarPage(QWidget):
         self.btnPrev.setFixedSize(46, 46)
         self.btnPrev.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
         self.btnPrev.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext};"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"color: {self.theme.core_buttontext};"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
+            f"border: 3px solid {self.theme.state_pos_border}; border-radius: 18px;"
         )
-        self.btnPrev.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnPrev.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnPrev.clicked.connect(self.prevMonth)
 
         self.monthTitleLbl = QLabel("", self)
         self.monthTitleLbl.setFont(QFont(self.activeFont, 26, QFont.Weight.Bold))
-        self.monthTitleLbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+        self.monthTitleLbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
         self.monthTitleLbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.btnNext = HoverButton(">", self, self.controller.animator)
         self.btnNext.setFixedSize(46, 46)
         self.btnNext.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
         self.btnNext.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext};"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-            f"border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"color: {self.theme.core_buttontext};"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
+            f"border: 3px solid {self.theme.state_pos_border}; border-radius: 18px;"
         )
-        self.btnNext.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnNext.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnNext.clicked.connect(self.nextMonth)
 
         headerRow.addWidget(self.btnPrev)
@@ -212,7 +212,7 @@ class CalendarPage(QWidget):
         for d in days:
             lbl = QLabel(d, self)
             lbl.setFont(QFont(self.activeFont, 11, QFont.Weight.Bold))
-            lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+            lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             weekdaysRow.addWidget(lbl, 1)
         mainLayout.addLayout(weekdaysRow)
@@ -220,7 +220,7 @@ class CalendarPage(QWidget):
         # Calendar Grid container
         self.gridContainer = QWidget(self)
         self.gridContainer.setStyleSheet(
-            f"background-color: {self.theme.core_bg_lists if self.theme.core_bg_lists else 'rgba(10, 10, 10, 0.5)'};"
+            f"background-color: {self.theme.core_panel_bg if self.theme.core_panel_bg else 'rgba(10, 10, 10, 0.5)'};"
             f"border: none; border-radius: 15px;"
         )
         self.calendarGrid = QGridLayout(self.gridContainer)
@@ -235,11 +235,11 @@ class CalendarPage(QWidget):
         self.btnToday.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnToday.setFixedHeight(40); self.btnToday.setFixedWidth(140)
         self.btnToday.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext};"
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.core_pos_bg.hex1}, stop:1 {self.theme.core_pos_bg.hex2});"
-            f"border: 2px solid {self.theme.core_pos_border}; border-radius: 12px;"
+            f"color: {self.theme.core_buttontext};"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.state_pos_bg.hex1}, stop:1 {self.theme.state_pos_bg.hex2});"
+            f"border: 2px solid {self.theme.state_pos_border}; border-radius: 12px;"
         )
-        self.btnToday.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnToday.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnToday.clicked.connect(self.goToToday)
 
         bottomBar.addWidget(self.btnToday)

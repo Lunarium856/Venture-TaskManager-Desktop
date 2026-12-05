@@ -40,8 +40,8 @@ class CreateProjectOverlay(QWidget):
         self.updateDialogPosition()
         self.dialogBox.setStyleSheet(
             "QWidget {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.project_bg.hex1}, stop:1 {self.theme.project_bg.hex2});"
-            f"    border: 4px solid {self.theme.project_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.card_project_bg.hex1}, stop:1 {self.theme.card_project_bg.hex2});"
+            f"    border: 4px solid {self.theme.card_project_border};"
             f"    border-radius: 20px;"
             "}"
         )
@@ -57,13 +57,13 @@ class CreateProjectOverlay(QWidget):
         nameLabel = QLabel("PROJECT NAME")
         nameLabel.setFont(label_font)
         nameLabel.setFixedWidth(130)
-        nameLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        nameLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.nameInput = QLineEdit()
         self.nameInput.setFont(label_font)
         self.nameInput.setStyleSheet(
-            f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"border: 3px solid {self.theme.core_widgets_border};"
-            f"border-radius: 10px; padding: 5px; font-size: 12px; color: {self.theme.core_widgets_gentext};"
+            f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"border: 3px solid {self.theme.core_border};"
+            f"border-radius: 10px; padding: 5px; font-size: 12px; color: {self.theme.core_text};"
         )
         nameLayout.addWidget(nameLabel)
         nameLayout.addWidget(self.nameInput)
@@ -74,7 +74,7 @@ class CreateProjectOverlay(QWidget):
         deadlineLabel = QLabel("DEADLINE")
         deadlineLabel.setFont(label_font)
         deadlineLabel.setFixedWidth(130)
-        deadlineLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        deadlineLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
         deadlineWidget = QWidget()
         deadlineWidget.setStyleSheet("background: transparent; border: none;")
@@ -121,13 +121,13 @@ class CreateProjectOverlay(QWidget):
         descLabel = QLabel("DESCRIPTION")
         descLabel.setFont(label_font)
         descLabel.setFixedWidth(130)
-        descLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        descLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.descInput = QTextEdit()
         self.descInput.setFont(label_font)
         self.descInput.setFixedHeight(75)
         self.descInput.setStyleSheet(
-            f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 5px; font-size: 12px; color: {self.theme.core_widgets_gentext};"
+            f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 5px; font-size: 12px; color: {self.theme.core_text};"
         )
         descLayout.addWidget(descLabel, alignment=Qt.AlignmentFlag.AlignTop)
         descLayout.addWidget(self.descInput)
@@ -137,18 +137,18 @@ class CreateProjectOverlay(QWidget):
         iconLabel = QLabel("ICON")
         iconLabel.setFont(label_font)
         iconLabel.setFixedWidth(130)
-        iconLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        iconLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
         self.iconPickerBtn = HoverButton("CHOOSE ICON", parent=self.dialogBox, animator=self.animator)
         self.iconPickerBtn.setFont(label_font)
         self.iconPickerBtn.setFixedHeight(36)
         self.iconPickerBtn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.iconPickerBtn.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"color: {self.theme.core_widgets_gentext};"
-            f"border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 4px 12px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"color: {self.theme.core_text};"
+            f"border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 4px 12px;"
         )
-        self.iconPickerBtn.setHoverData(["border"], [self.theme.core_widgets_border], [self.theme.core_pos_border_hover])
+        self.iconPickerBtn.setHoverData(["border"], [self.theme.core_border], [self.theme.state_pos_border_hover])
         self.iconPickerBtn.clicked.connect(self.toggleIconPopup)
 
         iconLayout.addWidget(iconLabel)
@@ -164,20 +164,20 @@ class CreateProjectOverlay(QWidget):
         self.btnCreate.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnCreate.setFixedHeight(40)
         self.btnCreate.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_pos_border}; border-radius: 18px;"
         )
-        self.btnCreate.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnCreate.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnCreate.clicked.connect(self.acceptOverlay)
 
         self.btnCancel = HoverButton("CANCEL", parent=self.dialogBox, animator=self.animator)
         self.btnCancel.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnCancel.setFixedHeight(40)
         self.btnCancel.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neg_bg.hex1}, stop:0.8 {self.theme.core_neg_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_neg_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_neg_bg.hex1}, stop:0.8 {self.theme.state_neg_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_neg_border}; border-radius: 18px;"
         )
-        self.btnCancel.setHoverData(["border"], [self.theme.core_neg_border], [self.theme.core_neg_border_hover])
+        self.btnCancel.setHoverData(["border"], [self.theme.state_neg_border], [self.theme.state_neg_border_hover])
         self.btnCancel.clicked.connect(self.rejectOverlay)
 
         bottomBtnLayout.addWidget(self.btnCreate)
@@ -508,8 +508,8 @@ class CreateTaskOverlay(QWidget):
         self.updateDialogPosition()
         self.dialogBox.setStyleSheet(
             "QWidget {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.project_bg.hex1}, stop:1 {self.theme.project_bg.hex2});"
-            f"    border: 4px solid {self.theme.project_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.card_project_bg.hex1}, stop:1 {self.theme.card_project_bg.hex2});"
+            f"    border: 4px solid {self.theme.card_project_border};"
             f"    border-radius: 20px;"
             "}"
         )
@@ -522,15 +522,15 @@ class CreateTaskOverlay(QWidget):
 
         dropdownStyle = (
             f"QComboBox {{"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    color: {self.theme.core_widgets_gentext}; outline: none;"
-            f"    border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 5px 10px;"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"    color: {self.theme.core_text}; outline: none;"
+            f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 5px 10px;"
             f"}}"
             f"QComboBox::drop-down {{"
             f"    subcontrol-origin: padding;"
             f"    subcontrol-position: top right;"
             f"    width: 28px;"
-            f"    border-left: 2px solid {self.theme.core_widgets_border};"
+            f"    border-left: 2px solid {self.theme.core_border};"
             f"    border-top-right-radius: 7px;"
             f"    border-bottom-right-radius: 7px;"
             f"    background: transparent;"
@@ -539,16 +539,16 @@ class CreateTaskOverlay(QWidget):
             f"    image: none;"
             f"    border-left: 5px solid transparent;"
             f"    border-right: 5px solid transparent;"
-            f"    border-top: 6px solid {self.theme.core_widgets_gentext};"
+            f"    border-top: 6px solid {self.theme.core_text};"
             f"    margin-right: 2px;"
             f"}}"
             f"QComboBox QAbstractItemView {{"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    color: {self.theme.core_widgets_gentext};"
-            f"    border: 3px solid {self.theme.core_widgets_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"    color: {self.theme.core_text};"
+            f"    border: 3px solid {self.theme.core_border};"
             f"    border-radius: 10px;"
-            f"    selection-background-color: {self.theme.core_pos_bg.hex1};"
-            f"    selection-color: {self.theme.core_widgets_btntext};"
+            f"    selection-background-color: {self.theme.state_pos_bg.hex1};"
+            f"    selection-color: {self.theme.core_buttontext};"
             f"    outline: none;"
             f"    padding: 4px;"
             f"}}"
@@ -578,7 +578,7 @@ class CreateTaskOverlay(QWidget):
         titleLabel = QLabel(title)
         titleLabel.setFont(QFont(self.activeFont, 16, QFont.Weight.Bold))
         titleLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        titleLabel.setStyleSheet(f"color: {self.theme.core_pos_bg.hex2}; border: none; background: transparent;")
+        titleLabel.setStyleSheet(f"color: {self.theme.state_pos_bg.hex2}; border: none; background: transparent;")
         dialogLayout.addWidget(titleLabel)
 
         # Name Field
@@ -586,13 +586,13 @@ class CreateTaskOverlay(QWidget):
         nameLabel = QLabel("TASK NAME")
         nameLabel.setFont(label_font)
         nameLabel.setFixedWidth(130)
-        nameLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        nameLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.nameInput = QLineEdit()
         self.nameInput.setFont(label_font)
         self.nameInput.setStyleSheet(
-            f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"border: 3px solid {self.theme.core_widgets_border};"
-            f"border-radius: 10px; padding: 5px; font-size: 12px; color: {self.theme.core_widgets_gentext};"
+            f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"border: 3px solid {self.theme.core_border};"
+            f"border-radius: 10px; padding: 5px; font-size: 12px; color: {self.theme.core_text};"
         )
         nameLayout.addWidget(nameLabel)
         nameLayout.addWidget(self.nameInput)
@@ -604,7 +604,7 @@ class CreateTaskOverlay(QWidget):
             deadlineLabel = QLabel("DEADLINE")
             deadlineLabel.setFont(label_font)
             deadlineLabel.setFixedWidth(130)
-            deadlineLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+            deadlineLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
             deadlineWidget = QWidget()
             deadlineWidget.setStyleSheet("background: transparent; border: none;")
@@ -651,7 +651,7 @@ class CreateTaskOverlay(QWidget):
         weightLabel = QLabel("PRIORITY")
         weightLabel.setFont(label_font)
         weightLabel.setFixedWidth(130)
-        weightLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        weightLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.weightInput = QComboBox()
         self.weightInput.addItems(["LOW_PRIORITY", "MEDIUM_PRIORITY", "HIGH_PRIORITY"])
         self.weightInput.setFont(label_font)
@@ -669,20 +669,20 @@ class CreateTaskOverlay(QWidget):
         self.btnCreate.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnCreate.setFixedHeight(40)
         self.btnCreate.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_pos_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_pos_border}; border-radius: 18px;"
         )
-        self.btnCreate.setHoverData(["border"], [self.theme.core_pos_border], [self.theme.core_pos_border_hover])
+        self.btnCreate.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         self.btnCreate.clicked.connect(self.acceptOverlay)
 
         self.btnCancel = HoverButton("CANCEL", parent=self.dialogBox, animator=self.animator)
         self.btnCancel.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnCancel.setFixedHeight(40)
         self.btnCancel.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neg_bg.hex1}, stop:0.8 {self.theme.core_neg_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_neg_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_neg_bg.hex1}, stop:0.8 {self.theme.state_neg_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_neg_border}; border-radius: 18px;"
         )
-        self.btnCancel.setHoverData(["border"], [self.theme.core_neg_border], [self.theme.core_neg_border_hover])
+        self.btnCancel.setHoverData(["border"], [self.theme.state_neg_border], [self.theme.state_neg_border_hover])
         self.btnCancel.clicked.connect(self.rejectOverlay)
 
         bottomBtnLayout.addWidget(self.btnCreate)
@@ -922,8 +922,8 @@ class ConfirmActionOverlay(QWidget):
         self.updateDialogPosition()
         self.dialogBox.setStyleSheet(
             "QWidget {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.project_bg.hex1}, stop:1 {self.theme.project_bg.hex2});"
-            f"    border: 4px solid {self.theme.project_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {self.theme.card_project_bg.hex1}, stop:1 {self.theme.card_project_bg.hex2});"
+            f"    border: 4px solid {self.theme.card_project_border};"
             f"    border-radius: 20px;"
             "}"
         )
@@ -937,14 +937,14 @@ class ConfirmActionOverlay(QWidget):
         titleLabel = QLabel(title)
         titleLabel.setFont(label_font)
         titleLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        titleLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        titleLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         dialogLayout.addWidget(titleLabel)
 
         msgLabel = QLabel(message)
         msgLabel.setFont(QFont(self.activeFont, 11, QFont.Weight.Normal))
         msgLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         msgLabel.setWordWrap(True)
-        msgLabel.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; border: none; background: transparent;")
+        msgLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         dialogLayout.addWidget(msgLabel, 1)
 
         bottomBtnLayout = QHBoxLayout()
@@ -954,20 +954,20 @@ class ConfirmActionOverlay(QWidget):
         self.btnConfirm.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnConfirm.setFixedHeight(40)
         self.btnConfirm.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neg_bg.hex1}, stop:0.8 {self.theme.core_neg_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_neg_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_neg_bg.hex1}, stop:0.8 {self.theme.state_neg_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_neg_border}; border-radius: 18px;"
         )
-        self.btnConfirm.setHoverData(["border"], [self.theme.core_neg_border], [self.theme.core_neg_border_hover])
+        self.btnConfirm.setHoverData(["border"], [self.theme.state_neg_border], [self.theme.state_neg_border_hover])
         self.btnConfirm.clicked.connect(self.acceptOverlay)
 
         self.btnCancel = HoverButton("CANCEL", parent=self.dialogBox, animator=self.animator)
         self.btnCancel.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.btnCancel.setFixedHeight(40)
         self.btnCancel.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neutral_bg.hex1}, stop:0.8 {self.theme.core_neutral_bg.hex2});"
-            f"color: {self.theme.core_widgets_btntext}; border: 3px solid {self.theme.core_neutral_border}; border-radius: 18px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_neutral_bg.hex1}, stop:0.8 {self.theme.state_neutral_bg.hex2});"
+            f"color: {self.theme.core_buttontext}; border: 3px solid {self.theme.state_neutral_border}; border-radius: 18px;"
         )
-        self.btnCancel.setHoverData(["border"], [self.theme.core_neutral_border], [self.theme.core_neutral_border_hover])
+        self.btnCancel.setHoverData(["border"], [self.theme.state_neutral_border], [self.theme.state_neutral_border_hover])
         self.btnCancel.clicked.connect(self.rejectOverlay)
 
         bottomBtnLayout.addWidget(self.btnConfirm)

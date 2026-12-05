@@ -1,9 +1,9 @@
 from PyQt6.QtCore import Qt, QObject, QEvent, QPoint, QVariantAnimation, QParallelAnimationGroup, QRect, QEasingCurve, QSize, QTimer
 from PyQt6.QtWidgets import (
     QApplication, QFrame, QWidget, QLabel, QStyleOptionButton, QScrollBar, QStyleOptionSlider, QStyle,
-    QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout, 
-    QProgressBar, QPushButton, QCheckBox, QScrollArea, QComboBox,
-    QProxyStyle
+    QStackedWidget, QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout, QTabWidget, 
+    QProgressBar, QPushButton, QCheckBox, QScrollArea, QComboBox, QTabBar,
+    QProxyStyle, QStyleOptionTab
 )
 from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap, QFont, QIcon, QLinearGradient, QPainterPath
 from typing import Optional
@@ -131,14 +131,14 @@ class ProjectCardWidget(QWidget):
         projectContentLayout.setSpacing(6)
         projectContentWidget.setStyleSheet(
             "QWidget#projectContentWidget {"
-              f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.project_bg.hex1}, stop:0.8 {theme.project_bg.hex2});"
-              f"border: 3px solid {theme.project_border};"
+              f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.card_project_bg.hex1}, stop:0.8 {theme.card_project_bg.hex2});"
+              f"border: 3px solid {theme.card_project_border};"
               "border-radius: 15px;"
             "}"
         )
 
-        b_col = getattr(self.project, "bordercol", QColor(f"{theme.project_border}")).name()
-        hl_col = getattr(self.project, "borderHLcol", QColor(f"{theme.project_border_hover}")).name()
+        b_col = getattr(self.project, "bordercol", QColor(f"{theme.card_project_border}")).name()
+        hl_col = getattr(self.project, "borderHLcol", QColor(f"{theme.card_project_border_hover}")).name()
         if self.animator:
             self.animator.bindHover(projectContentWidget, ["border"], [b_col], [hl_col])
 
@@ -150,29 +150,29 @@ class ProjectCardWidget(QWidget):
         if resolved_icon:
             pixmap = QPixmap(resolved_icon)
             scaledPM = pixmap.scaled(QSize(32, 32), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            tintedPM = tint_pixmap(scaledPM, QColor(theme.project_text))
+            tintedPM = tint_pixmap(scaledPM, QColor(theme.card_project_text))
             iconLabel.setPixmap(tintedPM)
         elif isinstance(self.project.icon, QIcon):
             pixmap = self.project.icon.pixmap(QSize(32, 32))
-            tintedPM = tint_pixmap(pixmap, QColor(theme.project_text))
+            tintedPM = tint_pixmap(pixmap, QColor(theme.card_project_text))
             iconLabel.setPixmap(tintedPM)
         iconLabel.setStyleSheet("background: transparent; border: none;")
 
         self.nameLabel = QLabel(self.project.display_name, projectContentWidget)
         self.nameLabel.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
-        self.nameLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
+        self.nameLabel.setStyleSheet(f"color: {theme.card_project_text}; background: transparent; border: none;")
 
         self.descLabel = QLabel(self.project.display_desc, projectContentWidget)
         self.descLabel.setFont(QFont(activeFont, 10))
         self.descLabel.setWordWrap(True)
-        self.descLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
+        self.descLabel.setStyleSheet(f"color: {theme.card_project_text}; background: transparent; border: none;")
 
         self.deadlineLabel = QLabel(f"Deadline: {json_handler.parse_deadline_to_readable(self.project.deadline)}", projectContentWidget)
         self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
         deadline = json_handler.parse_project_deadline(self.project.deadline)
         today = datetime.date.today()
         self.setStyleSheet(
-            f"color: {theme.core_widgets_gentext if deadline > today else theme.core_neg_bg.hex1};"
+            f"color: {theme.core_text if deadline > today else theme.state_neg_bg.hex1};"
             "background: transparent; border: none; outline: none;"
         )
 
@@ -182,11 +182,11 @@ class ProjectCardWidget(QWidget):
         # Status row, contains status badge & elapsed time
         statusRowWidget = QWidget(self)
         if self.project.status.value == 1:
-            statusRowColour = [QColor(theme.core_neg_bg.hex1), QColor(theme.core_neg_bg.hex2)]
+            statusRowColour = [QColor(theme.state_neg_bg.hex1), QColor(theme.state_neg_bg.hex2)]
         elif self.project.status.value == 2:
-            statusRowColour = [QColor(theme.core_pos_bg.hex1), QColor(theme.core_pos_bg.hex2)]
+            statusRowColour = [QColor(theme.state_pos_bg.hex1), QColor(theme.state_pos_bg.hex2)]
         else:
-            statusRowColour = [QColor(theme.core_tertiary_bg.hex1), QColor(theme.core_tertiary_bg.hex2)]
+            statusRowColour = [QColor(theme.card_task_bg.hex1), QColor(theme.card_task_bg.hex2)]
         statusRowWidget.setStyleSheet(
             f"background-color: rgba({statusRowColour[0].red()},{statusRowColour[0].green()},{statusRowColour[0].blue()},0.25);"
             f"border: none; border-radius: 8px; padding: 0px;"
@@ -195,15 +195,15 @@ class ProjectCardWidget(QWidget):
         statusBadge = QLabel(self.project.status.name.replace("_", " "), statusRowWidget)
         statusBadge.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
         statusBadge.setStyleSheet(
-            f"color: {theme.core_widgets_gentext};"
+            f"color: {theme.core_text};"
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {statusRowColour[0].name()}, stop:0.9 {statusRowColour[1].name()});"
-            f"border: 2px solid {theme.core_widgets_border};"
+            f"border: 2px solid {theme.core_border};"
             f"border-radius: 8px; padding: 2px;"
         )
         
         elapsed_time_label = QLabel(self.project.time_elapsed, statusRowWidget)
         elapsed_time_label.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
-        elapsed_time_label.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none; padding: 2px;")
+        elapsed_time_label.setStyleSheet(f"color: {theme.card_project_text}; background: transparent; border: none; padding: 2px;")
 
         statusRowLayout = QHBoxLayout(statusRowWidget)
         statusRowLayout.setContentsMargins(0, 0, 0, 0)
@@ -228,16 +228,16 @@ class ProjectCardWidget(QWidget):
         progBar.setFixedHeight(10)
         progBar.setStyleSheet(
             "QProgressBar {"
-                f"border: 2px solid {theme.core_widgets_border}; border-radius: 5px; background-color: {theme.core_widgets_border};"
+                f"border: 2px solid {theme.core_border}; border-radius: 5px; background-color: {theme.core_border};"
                 "}"
             "QProgressBar::chunk { "
-                f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {theme.project_progress.hex1}, stop:0.9 {theme.project_progress.hex2});"
+                f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {theme.card_progress.hex1}, stop:0.9 {theme.card_progress.hex2});"
             "   border-radius: 3px; }"
         )
 
         progValue = QLabel(f"{safe_progress}%", projectContentWidget)
         progValue.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
-        progValue.setStyleSheet(f"color: {theme.project_text if safe_progress < 100 else theme.core_pos_bg.hex2}; background: transparent; border: none;")
+        progValue.setStyleSheet(f"color: {theme.card_project_text if safe_progress < 100 else theme.state_pos_bg.hex2}; background: transparent; border: none;")
 
         progBarLayout.addWidget(progBar, 1)
         progBarLayout.addWidget(progValue)
@@ -326,9 +326,9 @@ class TaskCardWidget(QFrame):
 
         completed = bool(self.task.status)
 
-        bg1 = theme.core_pos_bg.hex1 if completed else theme.core_tertiary_bg.hex1
-        bg2 = theme.core_pos_bg.hex2 if completed else theme.core_tertiary_bg.hex2
-        border_col = theme.core_pos_border if completed else theme.core_neutral_border
+        bg1 = theme.state_pos_bg.hex1 if completed else theme.card_task_bg.hex1
+        bg2 = theme.state_pos_bg.hex2 if completed else theme.card_task_bg.hex2
+        border_col = theme.state_pos_border if completed else theme.state_neutral_border
 
         self.setMinimumWidth(0)
         self.setObjectName("TaskCard")
@@ -359,19 +359,19 @@ class TaskCardWidget(QFrame):
         self.nameLabel = QLabel(f"{self.task.name}", self.taskContentWidget)
         self.nameLabel.setFont(QFont(activeFont, 16, QFont.Weight.Bold))
         self.nameLabel.setWordWrap(True)
-        self.nameLabel.setStyleSheet(f"color: {theme.sidebar_activebtn if not completed else theme.core_widgets_gentext}; border: none; background: transparent;")
+        self.nameLabel.setStyleSheet(f"color: {theme.core_hltext if not completed else theme.core_text}; border: none; background: transparent;")
 
         weight = getattr(self.task, "weight", None)
         weight_str = weight.name.replace("_", " ").title() if hasattr(weight, "name") else str(weight)
         self.weightLabel = QLabel(weight_str)
         self.weightLabel.setFont(QFont(activeFont, 9, QFont.Weight.Light))
-        self.weightLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; border: none; background: transparent;")
+        self.weightLabel.setStyleSheet(f"color: {theme.core_text}; border: none; background: transparent;")
 
         deadline_str = getattr(self.task, 'deadline', "No Deadline")
         readable_deadline = json_handler.parse_deadline_to_readable(deadline_str)
         self.deadlineLabel = QLabel(f"Deadline: {readable_deadline}", self.taskContentWidget)
         self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
-        self.deadlineLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; background: transparent; border: none;")
+        self.deadlineLabel.setStyleSheet(f"color: {theme.core_text}; background: transparent; border: none;")
 
         taskDetails.addWidget(self.nameLabel)
         taskDetails.addWidget(self.weightLabel)
@@ -380,28 +380,28 @@ class TaskCardWidget(QFrame):
         has_subtasks = bool(self.task.subtasks)
         if not has_subtasks:
             self.setToolTip("Mark as Done")  # TODO: tool tips toggleable via settings
-            self.checkbox = CustomCheckBox("", self.taskContentWidget, checkmark_color=theme.project_text)
+            self.checkbox = CustomCheckBox("", self.taskContentWidget, checkmark_color=theme.card_project_text)
             self.checkbox.setChecked(bool(self.task.status))
             self.checkbox.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
             self.checkbox.stateChanged.connect(self.onCheckboxChanged)
             
-            chk_border = theme.core_pos_border if completed else theme.core_neutral_border
+            chk_border = theme.state_pos_border if completed else theme.state_neutral_border
             
             self.checkbox.setStyleSheet(
                 f"QCheckBox {{"
-                f"    color: {theme.project_text};"
+                f"    color: {theme.card_project_text};"
                 f"    background: transparent;"
                 f"    border: none; outline: none;"
                 f"}}"
                 f"QCheckBox::indicator {{"
                 f"    width: 32px; height: 32px;"
-                f"    background: {theme.core_neutral_bg.hex1};"
+                f"    background: {theme.state_neutral_bg.hex1};"
                 f"    border: 2px solid {chk_border}; border-radius: 12px;"
                 f"    outline: none;"
                 f"}}"
                 f"QCheckBox::indicator:checked {{"
-                f"    background: {theme.core_pos_border};"
-                f"    border: 2px solid {theme.core_pos_border};"
+                f"    background: {theme.state_pos_border};"
+                f"    border: 2px solid {theme.state_pos_border};"
                 f"    outline: none;"
                 f"}}"
             )
@@ -421,17 +421,17 @@ class TaskCardWidget(QFrame):
             progBar.setFixedHeight(10)
             progBar.setStyleSheet(
                 "QProgressBar {"
-                f"border: 2px solid {theme.core_widgets_border}; border-radius: 4px; background-color: {theme.core_widgets_border};"
+                f"border: 2px solid {theme.core_border}; border-radius: 4px; background-color: {theme.core_border};"
                 "}"
                 "QProgressBar::chunk { "
-                f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {theme.project_progress.hex1}, stop:0.9 {theme.project_progress.hex2});"
+                f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {theme.card_progress.hex1}, stop:0.9 {theme.card_progress.hex2});"
                 "   border-radius: 2px; }"
             )
             
             percentVal = int(getattr(self.task, 'progress', 0.0))
             percentLabel = QLabel(f"{percentVal}%", self.taskContentWidget)
             percentLabel.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
-            percentLabel.setStyleSheet(f"color: {theme.project_text}; background: transparent; border: none;")
+            percentLabel.setStyleSheet(f"color: {theme.card_project_text}; background: transparent; border: none;")
 
             progDetails.addWidget(percentLabel)
             progDetails.addWidget(progBar)
@@ -449,12 +449,12 @@ class TaskCardWidget(QFrame):
         btnPlus.setFixedSize(32, 32)
         btnPlus.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
         btnPlus.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.core_pos_bg.hex1}, stop:0.8 {theme.core_pos_bg.hex2});"
-            f"color: {theme.core_widgets_btntext};"
-            f"border: 2px solid {theme.core_pos_border}; border-radius: 8px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.state_pos_bg.hex1}, stop:0.8 {theme.state_pos_bg.hex2});"
+            f"color: {theme.core_buttontext};"
+            f"border: 2px solid {theme.state_pos_border}; border-radius: 8px;"
             f"outline: none;"
         )
-        btnPlus.setHoverData(["border"], [theme.core_pos_border], [theme.core_pos_border_hover])
+        btnPlus.setHoverData(["border"], [theme.state_pos_border], [theme.state_pos_border_hover])
         btnPlus.setToolTip("Add Subtask")
         btnPlus.clicked.connect(self.createSubtaskPrompt)
 
@@ -486,8 +486,8 @@ class TaskCardWidget(QFrame):
                 else Themes.THEME_DEFAULT
             )
             completed = bool(self.task.status)
-            b_col = theme.core_pos_border if completed else theme.core_neutral_border
-            hl_col = theme.core_pos_border_hover
+            b_col = theme.state_pos_border if completed else theme.state_neutral_border
+            hl_col = theme.state_pos_border_hover
 
             if event.type() == QEvent.Type.Enter:
                 if self.animator:
@@ -517,14 +517,14 @@ class TaskCardWidget(QFrame):
         controller = self._get_host()
         theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         
-        start_bg1 = theme.core_tertiary_bg.hex1 if new_status else theme.core_pos_bg.hex1
-        end_bg1 = theme.core_pos_bg.hex1 if new_status else theme.core_tertiary_bg.hex1
+        start_bg1 = theme.card_task_bg.hex1 if new_status else theme.state_pos_bg.hex1
+        end_bg1 = theme.state_pos_bg.hex1 if new_status else theme.card_task_bg.hex1
 
-        start_bg2 = theme.core_tertiary_bg.hex2 if new_status else theme.core_pos_bg.hex2
-        end_bg2 = theme.core_pos_bg.hex2 if new_status else theme.core_tertiary_bg.hex2
+        start_bg2 = theme.card_task_bg.hex2 if new_status else theme.state_pos_bg.hex2
+        end_bg2 = theme.state_pos_bg.hex2 if new_status else theme.card_task_bg.hex2
         
-        start_text = theme.sidebar_activebtn if new_status else theme.core_widgets_gentext
-        end_text = theme.core_widgets_gentext if new_status else theme.sidebar_activebtn
+        start_text = theme.card_progress.hex2 if new_status else theme.core_text
+        end_text = theme.core_text if new_status else theme.card_progress.hex2
 
         if self.animator:
             self.animator.animateGradient(self, start_bg1, end_bg1, start_bg2, end_bg2, duration=150, direction="vertical")
@@ -637,9 +637,9 @@ class SubtaskCardWidget(QFrame):
 
         completed = bool(getattr(self.subtask, 'status', False))
 
-        bg1 = theme.core_pos_bg.hex1 if completed else theme.sidebar_neutralbtn_border
-        bg2 = theme.core_pos_bg.hex2 if completed else theme.sidebar_neutralbtn_border
-        border_col = theme.core_pos_border if completed else theme.sidebar_highlightedbtn_border
+        bg1 = theme.state_pos_bg.hex1 if completed else theme.state_neutral_border
+        bg2 = theme.state_pos_bg.hex2 if completed else theme.state_neutral_border
+        border_col = theme.state_pos_border if completed else theme.state_neutral_border_hover
 
         self.setMinimumWidth(0)
         self.setObjectName("SubtaskCard")
@@ -654,28 +654,28 @@ class SubtaskCardWidget(QFrame):
         contentContainer = QHBoxLayout(self)
         contentContainer.setContentsMargins(10, 8, 10, 8)
 
-        self.checkbox = CustomCheckBox("", checkmark_color=theme.project_text)
+        self.checkbox = CustomCheckBox("", checkmark_color=theme.card_project_text)
         self.checkbox.setChecked(completed)
         self.checkbox.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
         self.checkbox.stateChanged.connect(self.onCheckboxChanged)
 
-        chk_border = theme.core_pos_border if completed else theme.core_neutral_border
+        chk_border = theme.state_pos_border if completed else theme.state_neutral_border
         
         self.checkbox.setStyleSheet(
             f"QCheckBox {{"
-            f"    color: {theme.project_text};"
+            f"    color: {theme.card_project_text};"
             f"    background: transparent;"
             f"    border: none; outline: none;"
             f"}}"
             f"QCheckBox::indicator {{"
             f"    width: 18px; height: 18px;"
-            f"    background: {theme.core_neutral_bg.hex1};"
+            f"    background: {theme.state_neutral_bg.hex1};"
             f"    border: 2px solid {chk_border}; border-radius: 4px;"
             f"    outline: none;"
             f"}}"
             f"QCheckBox::indicator:checked {{"
-            f"    background: {theme.core_pos_border};"
-            f"    border: 2px solid {theme.core_pos_border};"
+            f"    background: {theme.state_pos_border};"
+            f"    border: 2px solid {theme.state_pos_border};"
             f"    outline: none;"
             f"}}"
         )
@@ -688,13 +688,13 @@ class SubtaskCardWidget(QFrame):
         self.nameLabel = QLabel(sub_name)
         self.nameLabel.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
         self.nameLabel.setWordWrap(True)
-        self.nameLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; border: none; background: transparent;")
+        self.nameLabel.setStyleSheet(f"color: {theme.core_text}; border: none; background: transparent;")
 
         sub_weight = getattr(self.subtask, "weight", None)
         weight_str = sub_weight.name.replace("_", " ").title() if hasattr(sub_weight, "name") else str(sub_weight)
         self.weightLabel = QLabel(weight_str)
         self.weightLabel.setFont(QFont(activeFont, 9, QFont.Weight.Light))
-        self.weightLabel.setStyleSheet(f"color: {theme.core_widgets_gentext}; border: none; background: transparent;")
+        self.weightLabel.setStyleSheet(f"color: {theme.core_text}; border: none; background: transparent;")
 
         self.subtaskDetailsContainer.addWidget(self.nameLabel)
         self.subtaskDetailsContainer.addWidget(self.weightLabel)
@@ -714,8 +714,8 @@ class SubtaskCardWidget(QFrame):
         theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
         completed = bool(getattr(self.subtask, 'status', False))
         
-        b_col = theme.core_pos_border if completed else theme.sidebar_highlightedbtn_border
-        hl_col = theme.core_pos_border_hover
+        b_col = theme.state_pos_border if completed else theme.state_neutral_border_hover
+        hl_col = theme.state_pos_border_hover
 
         if obj.objectName() == "SubtaskCard":
             if event.type() == QEvent.Type.Enter:
@@ -741,11 +741,11 @@ class SubtaskCardWidget(QFrame):
         controller = self._get_host()
         theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
 
-        start_bg1 = theme.sidebar_neutralbtn_border if new_status else theme.core_pos_bg.hex1
-        end_bg1 = theme.core_pos_bg.hex1 if new_status else theme.sidebar_neutralbtn_border
+        start_bg1 = theme.state_neutral_border if new_status else theme.state_pos_bg.hex1
+        end_bg1 = theme.state_pos_bg.hex1 if new_status else theme.state_neutral_border
 
-        start_bg2 = theme.sidebar_neutralbtn_border if new_status else theme.core_pos_bg.hex2
-        end_bg2 = theme.core_pos_bg.hex2 if new_status else theme.sidebar_neutralbtn_border
+        start_bg2 = theme.state_neutral_border if new_status else theme.state_pos_bg.hex2
+        end_bg2 = theme.state_pos_bg.hex2 if new_status else theme.state_neutral_border
 
         if self.animator:
             self.animator.animateGradient(self, start_bg1, end_bg1, start_bg2, end_bg2, duration=150, direction="vertical")
@@ -815,8 +815,8 @@ class IconCard(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 
-        self.normal_color = QColor(self.theme.core_widgets_gentext)
-        self.hover_color = QColor(self.theme.core_pos_bg.hex2)
+        self.normal_color = QColor(self.theme.core_text)
+        self.hover_color = QColor(self.theme.state_pos_bg.hex2)
 
         self.normal_pixmap: Optional[QPixmap] = None
         self.hover_pixmap: Optional[QPixmap] = None
@@ -963,7 +963,7 @@ class TagCard(QFrame):
     def __init__(self, tag: str, parent=None, update_callback=None):
         super().__init__(parent)
 
-# Reusable Buttons
+# Reusable Interactables
 class HoverButton(QPushButton):
     """Custom Button that supports AnimationHandler's functionalities"""
     def __init__(self, text, parent=None, animator=None):
@@ -993,17 +993,17 @@ class EditIconButton(HoverButton):
         edit_icon_path = get_resolved_icon_path("icon_project_edit.png")
         if edit_icon_path and os.path.exists(edit_icon_path):
             pm = QPixmap(edit_icon_path).scaled(18, 18, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            tinted_pm = tint_pixmap(pm, QColor(theme.core_widgets_btntext))
+            tinted_pm = tint_pixmap(pm, QColor(theme.core_buttontext))
             self.setIcon(QIcon(tinted_pm))
             self.setIconSize(QSize(18, 18))
             
         self.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.core_pos_bg.hex1}, stop:0.8 {theme.core_pos_bg.hex2});"
-            f"color: {theme.core_widgets_btntext};"
-            f"border: 2px solid {theme.core_pos_border}; border-radius: 8px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.state_pos_bg.hex1}, stop:0.8 {theme.state_pos_bg.hex2});"
+            f"color: {theme.core_buttontext};"
+            f"border: 2px solid {theme.state_pos_border}; border-radius: 8px;"
             f"outline: none;"
         )
-        self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_pos_border_hover])
+        self.setHoverData(["border"], [theme.core_border], [theme.state_pos_border_hover])
         self.setToolTip("Edit Info")
 
 class TagsIconButton(HoverButton):
@@ -1016,17 +1016,17 @@ class TagsIconButton(HoverButton):
         tags_icon_path = get_resolved_icon_path("icon_sidebar_tags.png")
         if tags_icon_path and os.path.exists(tags_icon_path):
             pm = QPixmap(tags_icon_path).scaled(18, 18, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            tinted_pm = tint_pixmap(pm, QColor(theme.core_widgets_btntext))
+            tinted_pm = tint_pixmap(pm, QColor(theme.core_buttontext))
             self.setIcon(QIcon(tinted_pm))
             self.setIconSize(QSize(18, 18))
             
         self.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.core_pos_bg.hex1}, stop:0.8 {theme.core_pos_bg.hex2});"
-            f"color: {theme.core_widgets_btntext};"
-            f"border: 2px solid {theme.core_pos_border}; border-radius: 8px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.state_pos_bg.hex1}, stop:0.8 {theme.state_pos_bg.hex2});"
+            f"color: {theme.core_buttontext};"
+            f"border: 2px solid {theme.state_pos_border}; border-radius: 8px;"
             f"outline: none;"
         )
-        self.setHoverData(["border"], [theme.core_pos_border], [theme.core_pos_border_hover])
+        self.setHoverData(["border"], [theme.state_pos_border], [theme.state_pos_border_hover])
         self.setToolTip("Edit Tags")
 
 class DeleteIconButton(HoverButton):
@@ -1039,17 +1039,17 @@ class DeleteIconButton(HoverButton):
         delete_icon_path = get_resolved_icon_path("icon_project_delete.png")
         if delete_icon_path and os.path.exists(delete_icon_path):
             pm = QPixmap(delete_icon_path).scaled(18, 18, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            tinted_pm = tint_pixmap(pm, QColor(theme.core_widgets_btntext))
+            tinted_pm = tint_pixmap(pm, QColor(theme.core_buttontext))
             self.setIcon(QIcon(tinted_pm))
             self.setIconSize(QSize(18, 18))
             
         self.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.core_neg_bg.hex1}, stop:0.8 {theme.core_neg_bg.hex2});"
-            f"color: {theme.core_widgets_btntext};"
-            f"border: 2px solid {theme.core_neg_border}; border-radius: 8px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.state_neg_bg.hex1}, stop:0.8 {theme.state_neg_bg.hex2});"
+            f"color: {theme.core_buttontext};"
+            f"border: 2px solid {theme.state_neg_border}; border-radius: 8px;"
             f"outline: none;"
         )
-        self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_neg_border_hover])
+        self.setHoverData(["border"], [theme.core_border], [theme.state_neg_border_hover])
         self.setToolTip("Delete")
 
 class ArchiveIconButton(HoverButton):
@@ -1062,17 +1062,17 @@ class ArchiveIconButton(HoverButton):
         delete_icon_path = get_resolved_icon_path("icon_sidebar_archive.png")
         if delete_icon_path and os.path.exists(delete_icon_path):
             pm = QPixmap(delete_icon_path).scaled(18, 18, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            tinted_pm = tint_pixmap(pm, QColor(theme.core_widgets_btntext))
+            tinted_pm = tint_pixmap(pm, QColor(theme.core_buttontext))
             self.setIcon(QIcon(tinted_pm))
             self.setIconSize(QSize(18, 18))
             
         self.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.core_neutral_bg.hex1}, stop:0.8 {theme.core_neutral_bg.hex2});"
-            f"color: {theme.core_widgets_btntext};"
-            f"border: 2px solid {theme.core_neutral_border}; border-radius: 8px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.state_neutral_bg.hex1}, stop:0.8 {theme.state_neutral_bg.hex2});"
+            f"color: {theme.core_buttontext};"
+            f"border: 2px solid {theme.state_neutral_border}; border-radius: 8px;"
             f"outline: none;"
         )
-        self.setHoverData(["border"], [theme.core_widgets_border], [theme.core_neg_border_hover])
+        self.setHoverData(["border"], [theme.state_neg_border], [theme.state_neg_border_hover])
         self.setToolTip("Archive Project")
 
 class CustomCheckBox(QCheckBox):
@@ -1118,15 +1118,15 @@ class CustomDropdown(QComboBox):
         else:
             self.setStyleSheet(
                 f"QComboBox {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
-                f"    color: {self.theme.core_widgets_gentext}; outline: none;"
-                f"    border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 5px 10px;"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+                f"    color: {self.theme.core_text}; outline: none;"
+                f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 5px 10px;"
                 f"}}"
                 f"QComboBox::drop-down {{"
                 f"    subcontrol-origin: padding; subcontrol-position: top right;"
                 f"    width: 28px;"
-                f"    background-color: {self.theme.core_widgets_gentext};"
-                # f"    border-left: 2px solid {self.theme.core_widgets_border};"
+                f"    background-color: {self.theme.core_text};"
+                # f"    border-left: 2px solid {self.theme.core_border};"
                 f"    border-top-right-radius: 7px;"
                 f"    border-bottom-right-radius: 7px;"
                 f"}}"
@@ -1134,22 +1134,22 @@ class CustomDropdown(QComboBox):
                 f"    image: none;"
                 f"    border-left: 5px solid transparent;"
                 f"    border-right: 5px solid transparent;"
-                f"    border-top: 6px solid {self.theme.core_widgets_border};"
+                f"    border-top: 6px solid {self.theme.core_border};"
                 f"    margin-right: 2px;"
                 f"}}"
                 f"QComboBox QAbstractItemView {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.project_bg.hex1}, stop:0.8 {self.theme.project_bg.hex2});"
-                f"    color: {self.theme.core_widgets_gentext};"
-                f"    border: 3px solid {self.theme.core_widgets_border}; border-radius: 10px; padding: 4px;" 
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.card_project_bg.hex1}, stop:0.8 {self.theme.card_project_bg.hex2});"
+                f"    color: {self.theme.core_text};"
+                f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 4px;" 
                 f"}}"
                 f"QComboBox QAbstractItemView::item:selected {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_pos_bg.hex1}, stop:0.8 {self.theme.core_pos_bg.hex2});"
-                f"    color: {self.theme.core_widgets_btntext};"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+                f"    color: {self.theme.core_buttontext};"
                 f"    border: none; border-radius: 6px; padding: 6px;"
                 f"}}"
                 f"QComboBox QAbstractItemView::item:hover {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_tertiary_bg.hex1}, stop:0.8 {self.theme.core_tertiary_bg.hex2});"
-                f"    color: {self.theme.core_widgets_btntext};"
+                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.card_task_bg.hex1}, stop:0.8 {self.theme.card_task_bg.hex2});"
+                f"    color: {self.theme.core_buttontext};"
                 f"    border: none; border-radius: 6px; padding: 6px;"
                 f"}}"
                 f"QComboBox QAbstractItemView QScrollBar:vertical {{"
@@ -1202,15 +1202,15 @@ class ColourBubble(QWidget):
         self.circle.setFixedSize(self.circle_size, self.circle_size)
         self.circle.setStyleSheet(
             f"{bg_css}"
-            f"border: 3px solid {self.theme.core_widgets_border};"
+            f"border: 3px solid {self.theme.core_border};"
             f"border-radius: {self.circle_size // 2}px; outline: none;"
         )
 
-        self.label = QLabel(hex_text, self)
-        self.label.setFont(QFont(self.active_font, 12))
+        self.label = QLabel(hex_text if not hex_text == "transparent" else "blank", self)
+        self.label.setFont(QFont(self.active_font, 8))
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setStyleSheet(
-            f"color: {self.theme.core_widgets_gentext}; "
+            f"color: {self.theme.core_text}; "
             f"background: transparent; border: none; outline: none;"
         )
 
@@ -1248,6 +1248,197 @@ class _NoFocusRectStyle(QProxyStyle):
             return
         super().drawPrimitive(element, option, painter, widget)
 
+class CustomTabWidget(QTabWidget):
+    def __init__(self, parent=None, controller=None):
+        super().__init__(parent)
+        self.parent = parent
+        self.controller = controller
+        self.theme = controller.current_theme
+
+        self.setTabBar(CustomTabBar(self, controller=self.controller))
+        self.setTabPosition(QTabWidget.TabPosition.West)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setMovable(False)
+        self.setTabsClosable(False)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setStyleSheet(
+            f"QTabWidget {{"
+            f"  background: transparent; border: none;"
+            f"}}"
+            f"QTabWidget::pane {{"
+            f"  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.state_neutral_bg.hex1}, stop:0.8 {self.theme.state_neutral_bg.hex2});"
+            f"  border-top: 3px solid {self.theme.core_border};"
+            f"  border-left: none;"
+            f"  border-right: 3px solid {self.theme.core_border};"
+            f"  border-bottom: 3px solid {self.theme.core_border};"
+            f"  border-top-right-radius: 20px;"
+            f"  border-bottom-right-radius: 20px;"
+            f"}}"
+            f"QTabWidget::tab-bar {{"
+            f"  background: transparent; border: none;"
+            f"}}"
+        )
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+
+        bar = self.tabBar()
+        idx = self.currentIndex()
+        if not bar or idx < 0 or bar.count() == 0:
+            return
+
+        theme = getattr(self.controller, "current_theme", self.theme)
+        border_w = 3
+        half_w = border_w / 2.0
+        desired_r = 8.0
+
+        tab_rect_local = bar.tabRect(idx)
+        if not tab_rect_local.isValid():
+            return
+
+        active_rect = QRect(bar.mapTo(self, tab_rect_local.topLeft()), tab_rect_local.size())
+        widget_rect = self.rect()
+
+        # Seam X sits right where the tab meets the pane
+        seam_x = float(active_rect.right()) + half_w
+        y_top = float(active_rect.top())
+        y_bot = float(active_rect.bottom())
+        top_bound = float(widget_rect.top()) + half_w
+        bot_bound = float(widget_rect.bottom()) - half_w
+
+        # Intelligently scale corner radius to fit available vertical space
+        r_top = min(desired_r, max(0.0, (y_top - top_bound) * 0.5))
+        r_bot = min(desired_r, max(0.0, (bot_bound - y_bot) * 0.5))
+
+        pen = QPen(
+            QColor(theme.core_border),
+            float(border_w),
+            Qt.PenStyle.SolidLine,
+            Qt.PenCapStyle.RoundCap,
+            Qt.PenJoinStyle.RoundJoin,
+        )
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        # Upper left-edge segment down to the active tab's top junction
+        if y_top > top_bound:
+            upper_path = QPainterPath()
+            upper_path.moveTo(seam_x, top_bound)
+            if r_top > 0.5:
+                upper_path.lineTo(seam_x, y_top - r_top)
+                upper_path.quadTo(seam_x, y_top, seam_x - r_top, y_top)
+                upper_path.lineTo(seam_x, y_top)
+            else:
+                upper_path.lineTo(seam_x, y_top)
+            painter.drawPath(upper_path)
+
+        if bot_bound > y_bot:
+            lower_path = QPainterPath()
+            lower_path.moveTo(seam_x, y_bot)
+            if r_bot > 0.5:
+                lower_path.lineTo(seam_x - r_bot, y_bot)
+                lower_path.quadTo(seam_x, y_bot, seam_x, y_bot + r_bot)
+                lower_path.lineTo(seam_x, bot_bound)
+            else:
+                lower_path.lineTo(seam_x, bot_bound)
+            painter.drawPath(lower_path)
+
+        painter.end()
+
+class CustomTabBar(QTabBar):
+    """Custom tab bar for QTabWidgets"""
+    def __init__(self, parent=None, controller=None, border_ratio: float = 0.6, border_thickness: int = 3):
+        super().__init__(parent)
+        self.parent = parent
+        self.controller = controller
+        self.theme = controller.current_theme
+        self.border_ratio = max(0.1, min(1.0, float(border_ratio)))
+        self.border_thickness = max(1, int(border_thickness))
+
+        self.setFont(QFont(controller.activeJetFamFont, 10, QFont.Weight.Bold))
+        self.setExpanding(True)
+        self.setDrawBase(False)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+        self.setStyleSheet(
+            f"QTabBar {{"
+            f"  background: transparent; border: none;"
+            f"}}"
+            f"QTabBar::tab:left {{"
+            f"  color: {self.theme.core_text};"
+            f"  background: {self.theme.core_section_bg.hex1};"
+            f"  border: 3px solid transparent;"
+            f"  border-top-left-radius: 10px;"
+            f"  border-bottom-left-radius: 10px;"
+            f"  padding: 10px; outline: none;"
+            f"}}"
+            f"QTabBar::tab:left:hover {{"
+            f"  color: {self.theme.core_hltext};"
+            f"}}"
+            f"QTabBar::tab:left:selected {{"
+            f"  color: {self.theme.core_hltext};"
+            f"  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.state_neutral_bg.hex2}, stop:0.8 {self.theme.state_neutral_bg.hex1});"
+            f"  border-left: 3px solid {self.theme.core_border};"
+            f"  border-right: none;"
+            f"  border-top: 3px solid {self.theme.core_border};"
+            f"  border-bottom: 3px solid {self.theme.core_border};"
+            f"  outline: none;"
+            f"}}"
+        )
+
+    def tabSizeHint(self, index: int) -> QSize:
+        hint = super().tabSizeHint(index)
+        count = self.count()
+        if count <= 0:
+            return hint
+
+        if self.shape() in (
+            QTabBar.Shape.RoundedWest,
+            QTabBar.Shape.TriangularWest,
+            QTabBar.Shape.RoundedEast,
+            QTabBar.Shape.TriangularEast,
+        ):
+            parent_h = self.parentWidget().height() if self.parentWidget() else 0
+            total_h = max(self.height(), parent_h)
+            if total_h > 0:
+                base_h, remainder = divmod(total_h, count)
+                hint.setHeight(base_h + (1 if index < remainder else 0))
+        return hint
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.updateGeometry()
+
+    def paintEvent(self, event):
+        # 1. Let QTabBar paint the styled tabs and rotated labels first
+        painter = QPainter(self)
+        opt = QStyleOptionTab()
+        for index in range(self.count()):
+            self.initStyleOption(opt, index)
+            if event.rect().intersects(opt.rect):
+                self.style().drawControl(QStyle.ControlElement.CE_TabBarTab, opt, painter, self)
+
+        # 2. Draw a partial border along the right edge of the selected tab
+        active_idx = self.currentIndex()
+        if active_idx >= 0:
+            tab_rect = self.tabRect(active_idx)
+            if tab_rect.isValid() and event.rect().intersects(tab_rect):
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                accent_hex = getattr(self.theme, "core_hltext", self.theme.core_border)
+                pen = QPen(QColor(accent_hex), self.border_thickness, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+                painter.setPen(pen)
+
+                span_h = int(tab_rect.height() * self.border_ratio)
+                y_top = tab_rect.top() + (tab_rect.height() - span_h) // 2
+                y_bot = y_top + span_h
+                x_edge = tab_rect.right() - (self.border_thickness // 2)
+
+                painter.drawLine(x_edge, y_top, x_edge, y_bot)
+        painter.end()
+
 # Popups
 class DueTasksPopup(QWidget):
     """Floating hover card listing tasks and projects due on a hovered calendar date."""
@@ -1268,8 +1459,8 @@ class DueTasksPopup(QWidget):
 
         self.setStyleSheet(
             "QWidget#DueTasksPopup {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_bg_widgets.hex1}, stop:0.8 {self.theme.core_bg_widgets.hex2});"
-            f"    border: 2px solid {self.theme.core_widgets_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
+            f"    border: 2px solid {self.theme.core_border};"
             f"    border-radius: 12px;"
             "}"
         )
@@ -1280,7 +1471,7 @@ class DueTasksPopup(QWidget):
 
         header = QLabel(f"DUE {date_label.upper()}", self)
         header.setFont(QFont(active_font, 9, QFont.Weight.Bold))
-        header.setStyleSheet(f"color: {self.theme.sidebar_activebtn}; background: transparent; border: none;")
+        header.setStyleSheet(f"color: {self.theme.core_hltext}; background: transparent; border: none;")
         layout.addWidget(header)
 
         maxStrLen = 25
@@ -1288,26 +1479,26 @@ class DueTasksPopup(QWidget):
         if project_names:
             projs_hdr = QLabel("PROJECTS", self)
             projs_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
-            projs_hdr.setStyleSheet(f"color: {self.theme.project_progress.hex2}; background: transparent; border: none; margin-top: 2px;")
+            projs_hdr.setStyleSheet(f"color: {self.theme.card_progress.hex2}; background: transparent; border: none; margin-top: 2px;")
             layout.addWidget(projs_hdr)
 
             for name in project_names:
                 item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + '...'}", self)
                 item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
-                item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+                item_lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
                 layout.addWidget(item_lbl)
 
         # Tasks List
         if task_names:
             tasks_hdr = QLabel("TASKS", self)
             tasks_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
-            tasks_hdr.setStyleSheet(f"color: {self.theme.core_pos_bg.hex2}; background: transparent; border: none; margin-top: 2px;")
+            tasks_hdr.setStyleSheet(f"color: {self.theme.state_pos_bg.hex2}; background: transparent; border: none; margin-top: 2px;")
             layout.addWidget(tasks_hdr)
 
             for name in task_names:
                 item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + '...'}", self)
                 item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
-                item_lbl.setStyleSheet(f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;")
+                item_lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
                 layout.addWidget(item_lbl)
 
     def popupAt(self, target_pos: QPoint, bounds_rect: QRect):
@@ -1337,8 +1528,8 @@ class IconPickerPopup(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(
             "QWidget#IconPickerPopup {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {theme.core_bg_widgets.hex1}, stop:1 {theme.core_bg_widgets.hex2});"
-            f"    border: 3px solid {theme.core_widgets_border};"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {theme.core_section_bg.hex1}, stop:1 {theme.core_section_bg.hex2});"
+            f"    border: 3px solid {theme.core_border};"
             f"    border-radius: 14px;"
             "}"
         )
@@ -1488,13 +1679,13 @@ class HoverHint(QFrame):
 
         self.tipWidget.setStyleSheet(
             "QFrame#HoverHint {"
-            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_neutral_bg.hex1}, stop:0.8 {self.theme.core_neutral_bg.hex2});"
-            f"    border: 2px solid {self.theme.core_widgets_border}; border-radius: 6px; outline: none;"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_neutral_bg.hex1}, stop:0.8 {self.theme.state_neutral_bg.hex2});"
+            f"    border: 2px solid {self.theme.core_border}; border-radius: 6px; outline: none;"
             "}"
         )
         self.textLabel.setFont(QFont(self.active_font, 9, QFont.Weight.Bold))
         self.textLabel.setStyleSheet(
-            f"color: {self.theme.core_widgets_gentext}; background: transparent; border: none;"
+            f"color: {self.theme.core_text}; background: transparent; border: none;"
         )
 
     def show_tooltip(self, global_pos: QPoint, text: str):
@@ -1615,6 +1806,9 @@ class RoundedScrollBar(QScrollBar):
 
         self.handle_colour = QColor(f"{theme.scroll_handle}")
         self.setMouseTracking(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setAutoFillBackground(False)
         
         self.color_anim = QVariantAnimation(self)
         self.color_anim.setDuration(200)
@@ -1764,11 +1958,11 @@ class ToastNotification(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
 
         if self.toast_type == "error":
-            bg1, bg2, border_col = self.theme.core_neg_bg.hex1, self.theme.core_neg_bg.hex2, self.theme.core_neg_border
+            bg1, bg2, border_col = self.theme.state_neg_bg.hex1, self.theme.state_neg_bg.hex2, self.theme.state_neg_border
         elif self.toast_type == "success":
-            bg1, bg2, border_col = self.theme.core_pos_bg.hex1, self.theme.core_pos_bg.hex2, self.theme.core_pos_border
+            bg1, bg2, border_col = self.theme.state_pos_bg.hex1, self.theme.state_pos_bg.hex2, self.theme.state_pos_border
         else:
-            bg1, bg2, border_col = self.theme.core_bg_widgets.hex1, self.theme.core_bg_widgets.hex2, self.theme.core_widgets_border
+            bg1, bg2, border_col = self.theme.core_section_bg.hex1, self.theme.core_section_bg.hex2, self.theme.core_border
 
         self.setStyleSheet(
             "QWidget#ToastNotification {"
@@ -1785,7 +1979,7 @@ class ToastNotification(QWidget):
         self.label = QLabel(message, self)
         self.label.setFont(QFont(self.activeFont, 10, QFont.Weight.Bold))
         self.label.setStyleSheet(
-            f"color: {self.theme.core_widgets_btntext if self.toast_type in ('error', 'success') else self.theme.core_widgets_gentext};"
+            f"color: {self.theme.core_buttontext if self.toast_type in ('error', 'success') else self.theme.core_text};"
             "background: transparent; border: none;"
         )
         layout.addWidget(self.label)

@@ -288,7 +288,7 @@ class CalendarPage(QWidget):
         projects = self.json_handler.load_projects_from_json()
 
         if not projects:
-            return
+            return {}
 
         for proj in projects:
             if getattr(proj, "is_archived", False):

@@ -146,7 +146,7 @@ class ProjectCardWidget(QWidget):
         topHeaderLayout.setSpacing(8)
 
         iconLabel = QLabel("", projectContentWidget)
-        resolved_icon = get_resolved_icon_path(self.project.icon if self.project.icon else get_resolved_icon_path("icon_settings_anim.png"))
+        resolved_icon = get_resolved_icon_path(self.project.icon if self.project.icon else get_resolved_icon_path("icon_selectable_default_logo.png"))
         if resolved_icon:
             pixmap = QPixmap(resolved_icon)
             scaledPM = pixmap.scaled(QSize(32, 32), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -171,7 +171,7 @@ class ProjectCardWidget(QWidget):
         self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
         deadline = json_handler.parse_project_deadline(self.project.deadline)
         today = datetime.date.today()
-        self.setStyleSheet(
+        self.deadlineLabel.setStyleSheet(
             f"color: {theme.core_text if deadline > today else theme.state_neg_bg.hex1};"
             "background: transparent; border: none; outline: none;"
         )
@@ -237,7 +237,7 @@ class ProjectCardWidget(QWidget):
 
         progValue = QLabel(f"{safe_progress}%", projectContentWidget)
         progValue.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
-        progValue.setStyleSheet(f"color: {theme.card_project_text if safe_progress < 100 else theme.state_pos_bg.hex2}; background: transparent; border: none;")
+        progValue.setStyleSheet(f"color: {theme.card_project_text if safe_progress < 100 else theme.card_progress.hex1}; background: transparent; border: none;")
 
         progBarLayout.addWidget(progBar, 1)
         progBarLayout.addWidget(progValue)
@@ -283,8 +283,9 @@ class ProjectCardWidget(QWidget):
 
 class TaskCardWidget(QFrame):
     """Custom widget for Task Cards"""
-    def __init__(self, task, parent=None, on_update_callback=None):
+    def __init__(self, task, parent=None, controller=None, on_update_callback=None):
         super().__init__(parent)
+        self.controller = controller
         self.task = task
         self.on_update_callback = on_update_callback
         self.task._last_animated_status = bool(self.task.status)
@@ -458,10 +459,10 @@ class TaskCardWidget(QFrame):
         btnPlus.setToolTip("Add Subtask")
         btnPlus.clicked.connect(self.createSubtaskPrompt)
 
-        btnEdit = EditIconButton(parent=self.taskContentWidget, animator=self.animator)
+        btnEdit = EditIconButton(self.taskContentWidget, self.controller)
         btnEdit.clicked.connect(self.editTaskPrompt)
 
-        btnDelete = DeleteIconButton(parent=self.taskContentWidget, animator=self.animator, fixed_width=70)
+        btnDelete = DeleteIconButton(self.taskContentWidget, self.controller, fixed_width=70)
         btnDelete.clicked.connect(self.deleteTaskPrompt)
 
         actionBtns.addWidget(btnPlus, 0, 0)
@@ -474,7 +475,7 @@ class TaskCardWidget(QFrame):
         if has_subtasks:
             for sub in self.task.subtasks:
                 sub.controller_ref = controller
-                subtaskCard = SubtaskCardWidget(sub, self, on_update_callback=self.on_update_callback)
+                subtaskCard = SubtaskCardWidget(sub, self, self.controller, on_update_callback=self.on_update_callback)
                 contentContainer.addWidget(subtaskCard)
 
     def eventFilter(self, obj, event):
@@ -617,29 +618,25 @@ class TaskCardWidget(QFrame):
 
 class SubtaskCardWidget(QFrame):
     """Custom widget for Subtask Cards"""
-    def __init__(self, subtask, parent=None, on_update_callback=None):
+    def __init__(self, subtask, parent=None, controller=None, on_update_callback=None):
         super().__init__(parent)
         self.subtask = subtask
+        self.controller = controller
+        self.activeFont = self.controller.activeJetFamFont
+        self.theme = self.controller.current_theme
+        self.animator = self.controller.animator
+        self.json_handler = self.controller.json_handler
         self.on_update_callback = on_update_callback
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setup_ui()
 
-    def _get_host(self) -> Optional[Protocols.AppHost]:
-        return getattr(self.subtask, "controller_ref", None)
-
     def setup_ui(self):
-        controller = self._get_host()
-        activeFont = controller.activeJetFamFont if controller else "Arial"
-        theme = controller.current_theme if controller else Themes.THEME_DEFAULT
-        self.animator = controller.animator if controller else None
-        self.json_handler = controller.json_handler
-
         completed = bool(getattr(self.subtask, 'status', False))
 
-        bg1 = theme.state_pos_bg.hex1 if completed else theme.state_neutral_border
-        bg2 = theme.state_pos_bg.hex2 if completed else theme.state_neutral_border
-        border_col = theme.state_pos_border if completed else theme.state_neutral_border_hover
+        bg1 = self.theme.state_pos_bg.hex1 if completed else self.theme.state_neutral_bg.hex1
+        bg2 = self.theme.state_pos_bg.hex2 if completed else self.theme.state_neutral_bg.hex2
+        border_col = self.theme.state_pos_border if completed else self.theme.state_neutral_border
 
         self.setMinimumWidth(0)
         self.setObjectName("SubtaskCard")
@@ -654,28 +651,28 @@ class SubtaskCardWidget(QFrame):
         contentContainer = QHBoxLayout(self)
         contentContainer.setContentsMargins(10, 8, 10, 8)
 
-        self.checkbox = CustomCheckBox("", checkmark_color=theme.card_project_text)
+        self.checkbox = CustomCheckBox("", checkmark_color=self.theme.card_project_text)
         self.checkbox.setChecked(completed)
-        self.checkbox.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
+        self.checkbox.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
         self.checkbox.stateChanged.connect(self.onCheckboxChanged)
 
-        chk_border = theme.state_pos_border if completed else theme.state_neutral_border
+        chk_border = self.theme.state_pos_border if completed else self.theme.state_neutral_border
         
         self.checkbox.setStyleSheet(
             f"QCheckBox {{"
-            f"    color: {theme.card_project_text};"
+            f"    color: {self.theme.card_project_text};"
             f"    background: transparent;"
             f"    border: none; outline: none;"
             f"}}"
             f"QCheckBox::indicator {{"
             f"    width: 18px; height: 18px;"
-            f"    background: {theme.state_neutral_bg.hex1};"
+            f"    background: {self.theme.card_task_bg.hex1};"
             f"    border: 2px solid {chk_border}; border-radius: 4px;"
             f"    outline: none;"
             f"}}"
             f"QCheckBox::indicator:checked {{"
-            f"    background: {theme.state_pos_border};"
-            f"    border: 2px solid {theme.state_pos_border};"
+            f"    background: {self.theme.card_task_bg.hex1};"
+            f"    border: 2px solid {self.theme.state_pos_border};"
             f"    outline: none;"
             f"}}"
         )
@@ -686,36 +683,34 @@ class SubtaskCardWidget(QFrame):
 
         sub_name = getattr(self.subtask, "name", "")
         self.nameLabel = QLabel(sub_name)
-        self.nameLabel.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
+        self.nameLabel.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         self.nameLabel.setWordWrap(True)
-        self.nameLabel.setStyleSheet(f"color: {theme.core_text}; border: none; background: transparent;")
+        self.nameLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
         sub_weight = getattr(self.subtask, "weight", None)
         weight_str = sub_weight.name.replace("_", " ").title() if hasattr(sub_weight, "name") else str(sub_weight)
         self.weightLabel = QLabel(weight_str)
-        self.weightLabel.setFont(QFont(activeFont, 9, QFont.Weight.Light))
-        self.weightLabel.setStyleSheet(f"color: {theme.core_text}; border: none; background: transparent;")
+        self.weightLabel.setFont(QFont(self.activeFont, 9, QFont.Weight.Light))
+        self.weightLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
         self.subtaskDetailsContainer.addWidget(self.nameLabel)
         self.subtaskDetailsContainer.addWidget(self.weightLabel)
         contentContainer.addLayout(self.subtaskDetailsContainer, 1)
 
-        btnEdit = EditIconButton(parent=self, animator=self.animator)
+        btnEdit = EditIconButton(self, self.controller)
         btnEdit.clicked.connect(self.editTaskPrompt)
 
-        btnDelete = DeleteIconButton(parent=self, animator=self.animator)
+        btnDelete = DeleteIconButton(self, self.controller)
         btnDelete.clicked.connect(self.deleteTaskPrompt)
 
         contentContainer.addWidget(btnEdit)
         contentContainer.addWidget(btnDelete)
 
     def eventFilter(self, obj, event):
-        controller = self._get_host()
-        theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
         completed = bool(getattr(self.subtask, 'status', False))
         
-        b_col = theme.state_pos_border if completed else theme.state_neutral_border_hover
-        hl_col = theme.state_pos_border_hover
+        b_col = self.theme.state_pos_border if completed else self.theme.state_neutral_border_hover
+        hl_col = self.theme.state_pos_border_hover
 
         if obj.objectName() == "SubtaskCard":
             if event.type() == QEvent.Type.Enter:
@@ -738,14 +733,11 @@ class SubtaskCardWidget(QFrame):
         new_status = (state == Qt.CheckState.Checked.value or state == 2)
         self.subtask.status = new_status
 
-        controller = self._get_host()
-        theme = controller.current_theme if controller and hasattr(controller, 'current_theme') else Themes.THEME_DEFAULT
+        start_bg1 = self.theme.state_neutral_bg.hex1 if new_status else self.theme.state_pos_bg.hex1
+        end_bg1 = self.theme.state_pos_bg.hex1 if new_status else self.theme.state_neutral_bg.hex1
 
-        start_bg1 = theme.state_neutral_border if new_status else theme.state_pos_bg.hex1
-        end_bg1 = theme.state_pos_bg.hex1 if new_status else theme.state_neutral_border
-
-        start_bg2 = theme.state_neutral_border if new_status else theme.state_pos_bg.hex2
-        end_bg2 = theme.state_pos_bg.hex2 if new_status else theme.state_neutral_border
+        start_bg2 = self.theme.state_neutral_bg.hex2 if new_status else self.theme.state_pos_bg.hex2
+        end_bg2 = self.theme.state_pos_bg.hex2 if new_status else self.theme.state_neutral_bg.hex2
 
         if self.animator:
             self.animator.animateGradient(self, start_bg1, end_bg1, start_bg2, end_bg2, duration=150, direction="vertical")
@@ -755,19 +747,18 @@ class SubtaskCardWidget(QFrame):
 
     def editTaskPrompt(self):
         from Modals import EditTaskOverlay
-        controller = self._get_host()
-        if not controller:
+        if not self.controller:
             return
-        controller.is_modal_active = True
+        self.controller.is_modal_active = True
         EditTaskOverlay(
-            parent=controller.stackedWidget,
-            animator=controller.animator,
-            activeFont=controller.activeJetFamFont,
+            parent=self.controller.stackedWidget,
+            animator=self.controller.animator,
+            activeFont=self.controller.activeJetFamFont,
             title="EDIT SUBTASK",
             is_subtask=True,
             task=self.subtask,
             on_save_callback=self.onSubtaskEdited,
-            controller=controller
+            controller=self.controller
         )
 
     def onSubtaskEdited(self, new_name, new_deadline, new_weight=None):
@@ -779,18 +770,17 @@ class SubtaskCardWidget(QFrame):
 
     def deleteTaskPrompt(self):
         from Modals import ConfirmActionOverlay
-        controller = self._get_host()
-        if not controller:
+        if not self.controller:
             return
-        controller.is_modal_active = True
+        self.controller.is_modal_active = True
         ConfirmActionOverlay(
-            parent=controller.stackedWidget,
-            animator=controller.animator,
-            activeFont=controller.activeJetFamFont,
+            parent=self.controller.stackedWidget,
+            animator=self.controller.animator,
+            activeFont=self.controller.activeJetFamFont,
             title="DELETE SUBTASK",
             message=f"Are you sure you want to delete subtask '{self.subtask.name}'?\nThis action cannot be undone.",
             on_confirm=self.performDelete,
-            controller=controller
+            controller=self.controller
         )
 
     def performDelete(self):
@@ -985,9 +975,11 @@ class HoverButton(QPushButton):
 
 class EditIconButton(HoverButton):
     """Reusable Edit button with preset styling and icon resolution"""
-    def __init__(self, parent=None, animator=None, theme=None):
+    def __init__(self, parent=None, controller=None, fixed_width=32):
+        self.controller = controller
+        animator = self.controller.animator
+        theme = self.controller.current_theme
         super().__init__("", parent=parent, animator=animator)
-        theme = theme or (parent.controller_ref.current_theme if parent and hasattr(parent, 'controller_ref') and parent.controller_ref else Themes.THEME_DEFAULT)
         
         self.setFixedSize(32, 32)
         edit_icon_path = get_resolved_icon_path("icon_project_edit.png")
@@ -1008,9 +1000,11 @@ class EditIconButton(HoverButton):
 
 class TagsIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""
-    def __init__(self, parent=None, animator=None, theme=None, fixed_width=32):
+    def __init__(self, parent=None, controller=None, fixed_width=32):
+        self.controller = controller
+        animator = self.controller.animator
+        theme = self.controller.current_theme
         super().__init__("", parent=parent, animator=animator)
-        theme = theme or (parent.controller_ref.current_theme if parent and hasattr(parent, 'controller_ref') and parent.controller_ref else Themes.THEME_DEFAULT)
         
         self.setFixedSize(fixed_width, 32)
         tags_icon_path = get_resolved_icon_path("icon_sidebar_tags.png")
@@ -1031,9 +1025,11 @@ class TagsIconButton(HoverButton):
 
 class DeleteIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""
-    def __init__(self, parent=None, animator=None, theme=None, fixed_width=32):
+    def __init__(self, parent=None, controller=None, fixed_width=32):
+        self.controller = controller
+        animator = self.controller.animator
+        theme = self.controller.current_theme
         super().__init__("", parent=parent, animator=animator)
-        theme = theme or (parent.controller_ref.current_theme if parent and hasattr(parent, 'controller_ref') and parent.controller_ref else Themes.THEME_DEFAULT)
         
         self.setFixedSize(fixed_width, 32)
         delete_icon_path = get_resolved_icon_path("icon_project_delete.png")
@@ -1054,9 +1050,11 @@ class DeleteIconButton(HoverButton):
 
 class ArchiveIconButton(HoverButton):
     """Reusable Delete button with preset styling and icon resolution"""
-    def __init__(self, parent=None, animator=None, theme=None, fixed_width=32):
+    def __init__(self, parent=None, controller=None, fixed_width=32):
+        self.controller = controller
+        animator = self.controller.animator
+        theme = self.controller.current_theme
         super().__init__("", parent=parent, animator=animator)
-        theme = theme or (parent.controller_ref.current_theme if parent and hasattr(parent, 'controller_ref') and parent.controller_ref else Themes.THEME_DEFAULT)
         
         self.setFixedSize(fixed_width, 32)
         delete_icon_path = get_resolved_icon_path("icon_sidebar_archive.png")
@@ -1248,6 +1246,7 @@ class _NoFocusRectStyle(QProxyStyle):
             return
         super().drawPrimitive(element, option, painter, widget)
 
+# Layer Widgets
 class CustomTabWidget(QTabWidget):
     def __init__(self, parent=None, controller=None):
         super().__init__(parent)
@@ -1287,64 +1286,27 @@ class CustomTabWidget(QTabWidget):
         if not bar or idx < 0 or bar.count() == 0:
             return
 
-        theme = getattr(self.controller, "current_theme", self.theme)
-        border_w = 3
-        half_w = border_w / 2.0
-        desired_r = 8.0
-
-        tab_rect_local = bar.tabRect(idx)
-        if not tab_rect_local.isValid():
+        tab_rect = bar.tabRect(idx)
+        if not tab_rect.isValid():
             return
 
-        active_rect = QRect(bar.mapTo(self, tab_rect_local.topLeft()), tab_rect_local.size())
-        widget_rect = self.rect()
+        active_rect = QRect(bar.mapTo(self, tab_rect.topLeft()), tab_rect.size())
+        theme = getattr(self.controller, "current_theme", self.theme)
 
-        # Seam X sits right where the tab meets the pane
-        seam_x = float(active_rect.right()) + half_w
-        y_top = float(active_rect.top())
-        y_bot = float(active_rect.bottom())
-        top_bound = float(widget_rect.top()) + half_w
-        bot_bound = float(widget_rect.bottom()) - half_w
-
-        # Intelligently scale corner radius to fit available vertical space
-        r_top = min(desired_r, max(0.0, (y_top - top_bound) * 0.5))
-        r_bot = min(desired_r, max(0.0, (bot_bound - y_bot) * 0.5))
-
-        pen = QPen(
-            QColor(theme.core_border),
-            float(border_w),
-            Qt.PenStyle.SolidLine,
-            Qt.PenCapStyle.RoundCap,
-            Qt.PenJoinStyle.RoundJoin,
-        )
+        border_w = 3
+        pad = 2
+        x = active_rect.right() + border_w // 2
+        top = self.rect().top() + border_w // 2
+        bottom = self.rect().bottom() - border_w // 2
 
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setPen(QPen(QColor(theme.core_border), border_w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
 
-        # Upper left-edge segment down to the active tab's top junction
-        if y_top > top_bound:
-            upper_path = QPainterPath()
-            upper_path.moveTo(seam_x, top_bound)
-            if r_top > 0.5:
-                upper_path.lineTo(seam_x, y_top - r_top)
-                upper_path.quadTo(seam_x, y_top, seam_x - r_top, y_top)
-                upper_path.lineTo(seam_x, y_top)
-            else:
-                upper_path.lineTo(seam_x, y_top)
-            painter.drawPath(upper_path)
-
-        if bot_bound > y_bot:
-            lower_path = QPainterPath()
-            lower_path.moveTo(seam_x, y_bot)
-            if r_bot > 0.5:
-                lower_path.lineTo(seam_x - r_bot, y_bot)
-                lower_path.quadTo(seam_x, y_bot, seam_x, y_bot + r_bot)
-                lower_path.lineTo(seam_x, bot_bound)
-            else:
-                lower_path.lineTo(seam_x, bot_bound)
-            painter.drawPath(lower_path)
+        if active_rect.top() - pad > top:
+            painter.drawLine(x, top, x, active_rect.top() + pad)
+        if active_rect.bottom() + pad < bottom:
+            painter.drawLine(x, active_rect.bottom() - pad, x, bottom)
 
         painter.end()
 
@@ -1358,7 +1320,7 @@ class CustomTabBar(QTabBar):
         self.border_ratio = max(0.1, min(1.0, float(border_ratio)))
         self.border_thickness = max(1, int(border_thickness))
 
-        self.setFont(QFont(controller.activeJetFamFont, 10, QFont.Weight.Bold))
+        self.setFont(QFont(controller.activeJetFamFont, 10))
         self.setExpanding(True)
         self.setDrawBase(False)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -1413,7 +1375,6 @@ class CustomTabBar(QTabBar):
         self.updateGeometry()
 
     def paintEvent(self, event):
-        # 1. Let QTabBar paint the styled tabs and rotated labels first
         painter = QPainter(self)
         opt = QStyleOptionTab()
         for index in range(self.count()):
@@ -1421,7 +1382,6 @@ class CustomTabBar(QTabBar):
             if event.rect().intersects(opt.rect):
                 self.style().drawControl(QStyle.ControlElement.CE_TabBarTab, opt, painter, self)
 
-        # 2. Draw a partial border along the right edge of the selected tab
         active_idx = self.currentIndex()
         if active_idx >= 0:
             tab_rect = self.tabRect(active_idx)
@@ -1438,6 +1398,73 @@ class CustomTabBar(QTabBar):
 
                 painter.drawLine(x_edge, y_top, x_edge, y_bot)
         painter.end()
+
+class CustomStackedWidget(QStackedWidget):
+    """Customized QStackedWidget to support card-deck animations"""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.move_anim = QParallelAnimationGroup(self)
+        self.is_animating = False
+
+    def animateTransition(self, target_widget, enter_anim=True, duration=300):
+        """Creates & runs the animation for card-deck view switching"""
+        if self.is_animating:
+            return
+        
+        current_widget = self.currentWidget()
+        if current_widget == target_widget:
+            return
+
+        if self.indexOf(target_widget) == -1:
+            self.addWidget(target_widget)
+
+        self.is_animating = True
+        w = self.width()
+        h = self.height()
+
+        target_widget.resize(w, h)
+        if current_widget:
+            current_widget.resize(w, h)
+
+        anim_group = QParallelAnimationGroup(self)
+
+        if enter_anim:
+            target_widget.raise_()
+            target_widget.show()
+            target_widget.setGeometry(-w, 0, w, h)
+
+            anim_in = QVariantAnimation(self)
+            anim_in.setDuration(duration + 150)  # +150 ms makes the entrance animation smoother
+            anim_in.setStartValue(QRect(-w, 0, w, h))
+            anim_in.setEndValue(QRect(0, 0, w, h))
+            anim_in.setEasingCurve(QEasingCurve.Type.OutQuint)
+            anim_in.valueChanged.connect(target_widget.setGeometry)
+            anim_group.addAnimation(anim_in)
+        else:
+            if current_widget:
+                current_widget.raise_()
+                current_widget.show()
+                target_widget.show()
+                target_widget.setGeometry(0, 0, w, h)
+
+                anim_out = QVariantAnimation(self)
+                anim_out.setDuration(duration)
+                anim_out.setStartValue(QRect(0, 0, w, h))
+                anim_out.setEndValue(QRect(-w, 0, w, h))
+                anim_out.setEasingCurve(QEasingCurve.Type.InQuart)
+                anim_out.valueChanged.connect(current_widget.setGeometry)
+                anim_group.addAnimation(anim_out)
+
+        def on_finished():
+            self.setCurrentWidget(target_widget)
+            if current_widget:
+                current_widget.setGeometry(0, 0, w, h)
+            target_widget.setGeometry(0, 0, w, h)
+            self.is_animating = False
+
+        anim_group.finished.connect(on_finished)
+        self.move_anim = anim_group
+        anim_group.start()
 
 # Popups
 class DueTasksPopup(QWidget):
@@ -1641,6 +1668,11 @@ class IconPickerPopup(QWidget):
                     seen.add(entry.name)
                     available_icons.append(entry.name)
         return available_icons
+
+    @staticmethod
+    def iconsFromCategory(icon_list: list[str], category, folder: str="selectable"):
+        prefix = f"icon_{folder}_{category}_"
+        return [item for item in icon_list if item.startswith(prefix)]
 
 class HoverHint(QFrame):
     """Custom widget for items that use setToolTip()."""
@@ -1872,73 +1904,6 @@ class RoundedScrollBar(QScrollBar):
             else:
                 h_rect = handle_rect.adjusted(2, 2, -2, -2)
                 painter.drawRoundedRect(h_rect, 5, 5)
-
-class CustomStackedWidget(QStackedWidget):
-    """Customized QStackedWidget to support card-deck animations"""
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.move_anim = QParallelAnimationGroup(self)
-        self.is_animating = False
-
-    def animateTransition(self, target_widget, enter_anim=True, duration=300):
-        """Creates & runs the animation for card-deck view switching"""
-        if self.is_animating:
-            return
-        
-        current_widget = self.currentWidget()
-        if current_widget == target_widget:
-            return
-
-        if self.indexOf(target_widget) == -1:
-            self.addWidget(target_widget)
-
-        self.is_animating = True
-        w = self.width()
-        h = self.height()
-
-        target_widget.resize(w, h)
-        if current_widget:
-            current_widget.resize(w, h)
-
-        anim_group = QParallelAnimationGroup(self)
-
-        if enter_anim:
-            target_widget.raise_()
-            target_widget.show()
-            target_widget.setGeometry(-w, 0, w, h)
-
-            anim_in = QVariantAnimation(self)
-            anim_in.setDuration(duration + 150)  # +150 ms makes the entrance animation smoother
-            anim_in.setStartValue(QRect(-w, 0, w, h))
-            anim_in.setEndValue(QRect(0, 0, w, h))
-            anim_in.setEasingCurve(QEasingCurve.Type.OutQuint)
-            anim_in.valueChanged.connect(target_widget.setGeometry)
-            anim_group.addAnimation(anim_in)
-        else:
-            if current_widget:
-                current_widget.raise_()
-                current_widget.show()
-                target_widget.show()
-                target_widget.setGeometry(0, 0, w, h)
-
-                anim_out = QVariantAnimation(self)
-                anim_out.setDuration(duration)
-                anim_out.setStartValue(QRect(0, 0, w, h))
-                anim_out.setEndValue(QRect(-w, 0, w, h))
-                anim_out.setEasingCurve(QEasingCurve.Type.InQuart)
-                anim_out.valueChanged.connect(current_widget.setGeometry)
-                anim_group.addAnimation(anim_out)
-
-        def on_finished():
-            self.setCurrentWidget(target_widget)
-            if current_widget:
-                current_widget.setGeometry(0, 0, w, h)
-            target_widget.setGeometry(0, 0, w, h)
-            self.is_animating = False
-
-        anim_group.finished.connect(on_finished)
-        self.move_anim = anim_group
-        anim_group.start()
 
 class ToastNotification(QWidget):
     """Quick notification that shows to confirm notable actions."""

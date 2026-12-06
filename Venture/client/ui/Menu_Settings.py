@@ -4,7 +4,7 @@ from CustomWidgets import (
     HoverButton, CustomDropdown, ColourBubble, CustomTabWidget, CustomTabBar,
     SmoothGradientWidget, RoundedScrollBar, _NoFocusRectStyle, 
     get_resolved_icon_path, tint_pixmap)
-from PyQt6.QtCore import Qt, QEvent, QPoint, QSize
+from PyQt6.QtCore import Qt, QEvent, QPoint, QSize, QModelIndex
 from PyQt6.QtWidgets import QApplication, QFrame, QWidget, QLabel, QSpacerItem, QSizePolicy, QTabWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea
 from PyQt6.QtGui import QColor, QFont, QPixmap, QIcon
 
@@ -55,7 +55,7 @@ class SettingsPage(QWidget):
         # Colours & Themes section
         themeSection = QWidget(self)
         themeSection.setObjectName("themeSection")
-        themeSection.setFixedWidth(520)
+        themeSection.setMaximumWidth(520)
         themeSection.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         themeSection.setStyleSheet(make_section_ss("themeSection"))
         themeSectionLayout = QVBoxLayout(themeSection)
@@ -105,7 +105,12 @@ class SettingsPage(QWidget):
         theme_dropdown.addItems(Themes.AVAILABLE_THEMES.keys())
         if getattr(self.controller, "_popup_style", None) is not None:
             theme_dropdown.view().setStyle(getattr(self.controller, "_popup_style", None))
-        theme_dropdown.view().window().setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        current_idx = theme_dropdown.findText(self.theme.name)
+        if current_idx >= 0:
+            theme_dropdown.blockSignals(True)
+            theme_dropdown.setCurrentIndex(current_idx)
+            theme_dropdown.blockSignals(False)
+        theme_dropdown.currentTextChanged.connect(self.controller.apply_theme)
 
         theme_info.addWidget(theme_lbl)
         theme_info.addWidget(theme_dropdown)
@@ -117,7 +122,7 @@ class SettingsPage(QWidget):
         self.active_theme = self.controller.current_theme
 
         theme_colourTabs = CustomTabWidget(controller=self.controller)
-        theme_colourTabs.setFixedWidth(450)
+        theme_colourTabs.setMaximumWidth(450)
 
         tab_spacing = 10
 
@@ -168,10 +173,12 @@ class SettingsPage(QWidget):
             tab.setStyleSheet("QScrollArea { background: transparent; border: none; }")
             tab.viewport().setStyleSheet("background: transparent; border: none;")
             tab.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            tab.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             scrollbar = RoundedScrollBar(Qt.Orientation.Vertical, parent=tab, controller=self.controller)
             scrollbar.setFixedWidth(14)
             scrollbar.setStyle(self.controller._popup_style)
             scrollbar.setStyleSheet("background: transparent; border: none;")
+            scrollable.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
             scrollable.setStyleSheet("background: transparent; border: none; outline: none;")
             tab.setVerticalScrollBar(scrollbar)
 
@@ -271,21 +278,18 @@ class SettingsPage(QWidget):
                 row.addWidget(bubble)
             
             space = QSpacerItem(12, 12)
-            lbl = QLabel(name)
+            lbl = QLabel(name + "\n")
             lbl.setFixedWidth(110)
             lbl.setWordWrap(True)
             lbl.setFont(QFont(self.activeFont, 10, QFont.Weight.Bold))
             lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none; outline: none;")
             row.addSpacerItem(space)
-            row.addWidget(lbl)
+            row.addWidget(lbl, 0, Qt.AlignmentFlag.AlignVCenter)
             row.addStretch()
             target_layout.addLayout(row)
 
         target_layout.addStretch()
-
-    def changeTheme(self):
-        pass
 
 # SETTINGS
 #   Hints (On / Off)

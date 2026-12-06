@@ -451,6 +451,66 @@ class MainController(QMainWindow):
         self.setPalette(palette)
         self.setAutoFillBackground(True)
 
+    def apply_theme(self, theme_name: str):
+        theme = Themes.get_theme(theme_name)
+        self.current_theme = theme
+        self.settingsFunctions.setValue("theme", theme.name)
+        self.tooltip_interceptor._hint.apply_theme(theme, self.activeJetFamFont)
+
+        # Main window & sidebar surfaces
+        self.setBGColour()
+        self.sidebarWidget.setStyleSheet(
+            f"background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+            f"stop:0 {theme.sidebar_bg.hex1}, stop:1 {theme.sidebar_bg.hex2});"
+            "padding: 0px;"
+        )
+        self.label_appname.setStyleSheet(
+            f"color: {theme.core_text}; border: none; background: transparent;"
+        )
+
+        for icon, button in zip(self.iconList, self.sidebarBtnList):
+            if os.path.exists(icon):
+                button.setIcon(QIcon(icon))
+                icon_col = QColor(theme.core_hltext) if button == self.activeButton else QColor(theme.sidebar_text)
+                self.animator.runAnimation(button, "icon", QColor("#000000"), icon_col, duration=1)
+
+        for button in self.sidebarBtnList:
+            if button != self.activeButton:
+                button.setStyleSheet(
+                    f"color: {theme.sidebar_text};"
+                    f"border: 2px solid {theme.sidebar_border};"
+                    f"outline: none; text-align: left; padding: 8px 12px;"
+                    f"background: {theme.sidebar_bg_btn}; border-radius: 12px;"
+                )
+        self.updateActiveBtn(self.activeButton, animate=False)
+
+        # Capture active page or open ProjectDetailPage before rebuilding
+        current_widget = self.stackedWidget.currentWidget()
+        active_project = (
+            current_widget.project
+            if isinstance(current_widget, Menu_ProjectList.ProjectDetailPage)
+            else None
+        )
+        active_key = next(
+            (k for k, v in getattr(self, "pages", {}).items() if v is current_widget),
+            "Settings",
+        )
+
+        while self.stackedWidget.count() > 0:
+            w = self.stackedWidget.widget(0)
+            self.stackedWidget.removeWidget(w)
+            w.deleteLater()
+
+        self.init_Pages()
+
+        # Restore active view
+        if active_project is not None:
+            rebuilt_detail = Menu_ProjectList.ProjectDetailPage(self, active_project)
+            self.stackedWidget.addWidget(rebuilt_detail)
+            self.stackedWidget.setCurrentWidget(rebuilt_detail)
+        elif active_key in self.pages:
+            self.stackedWidget.setCurrentWidget(self.pages[active_key])
+
 
 if __name__ == "__main__":
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LunarStudios.VentureApp")

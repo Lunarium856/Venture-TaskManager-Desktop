@@ -42,7 +42,7 @@ class ThemeItems:
         "scroll_track" : "Track",
         "scroll_handle" : "Handle",
         "scroll_handle_hover" : "Handle (Hovered)",
-        "scroll_border" : "Borders"
+        "scroll_border" : "Borders",
     }
     DATACARDS: Final = {
         "card_progress" : "Progressbar",
@@ -174,22 +174,22 @@ THEME_RETROBRIGHT = Theme(
     name="Retro-Bright",
 
     # Core surfaces & text
-    core_main_bg=GradientColourLayer("#d1c7ff", "#85ccff"),
-    core_section_bg=GradientColourLayer("#181818", "#252525"),
+    core_main_bg=GradientColourLayer("#7c3aff", "#35709b"),
+    core_section_bg=GradientColourLayer("#f7eef9", "#a7b1db"),
     core_panel_bg="",
-    core_header_bg=GradientColourLayer("#222433","#15102E"),
+    core_header_bg=GradientColourLayer("#fdeda6","#fff500"),
 
-    core_text="#ffffff",
-    core_buttontext="#ffffff",
-    core_hltext="#23f3d7",
+    core_text="#000000",
+    core_buttontext="#000000",
+    core_hltext="#7c3aff",
     core_border="#000000",
 
     # Semantic States
-    state_neutral_bg=GradientColourLayer("#444444", "#353535"),
+    state_neutral_bg=GradientColourLayer("#5BBCE9", "#A2E8F5"),
     state_neutral_border="#000000",
     state_neutral_border_hover="#ffffff",
 
-    state_pos_bg=GradientColourLayer("#00a0bd", "#23f3d7"),
+    state_pos_bg=GradientColourLayer("#00fa53", "#09b600"),
     state_pos_border="#000000",
     state_pos_border_hover="#ffffff",
 
@@ -198,31 +198,31 @@ THEME_RETROBRIGHT = Theme(
     state_neg_border_hover="#ffffff",
 
     # Sidebar
-    sidebar_bg=GradientColourLayer("#222433", "#15102E"),
-    sidebar_text="#cccccc",
+    sidebar_bg=GradientColourLayer("#f7eef9", "#a7b1db"),
+    sidebar_text="#5c5c5c",
     sidebar_bg_btn="transparent",
-    sidebar_border="#1e1e1e",
-    sidebar_hover_text="#ffffff",
-    sidebar_hover_bg="#13151F",
-    sidebar_hover_border="#444444",
+    sidebar_border="#f7eef9",
+    sidebar_hover_text="#333333",
+    sidebar_hover_bg="#C2C2C2",
+    sidebar_hover_border="#ffffff",
 
     # Scrollbars
     scroll_track="#353535",
     scroll_handle="#444444",
-    scroll_handle_hover="#93fcee",
+    scroll_handle_hover="#00ff0a",
     scroll_border="#000000",
 
     # Data Cards & Progress
-    card_progress=GradientColourLayer("#00a0bd", "#23f3d7"),
-    card_project_bg=GradientColourLayer("#6e6e6e", "#535353"),
-    card_project_text="#ffffff",
+    card_progress=GradientColourLayer("#00fa53", "#09b600"),
+    card_project_bg=GradientColourLayer("#faf8ff", "#85ccff"),
+    card_project_text="#000000",
     card_project_border="#000000",
-    card_project_border_hover="#23f3d7",
+    card_project_border_hover="#00ff0a",
 
-    card_task_bg=GradientColourLayer("#222433","#15102E"),
-    card_task_text="#ffffff",
+    card_task_bg=GradientColourLayer("#faf8ff","#85ccff"),
+    card_task_text="#000000",
     card_task_border="#000000",
-    card_task_border_hover="#ffffff",
+    card_task_border_hover="#00ff0a",
 )
 
 
@@ -287,14 +287,10 @@ AVAILABLE_THEMES = {
     "Python": THEME_PYTHON
 }
 
-# AVAILABLE_THEMES = {
-#     "Venture": THEME_DEFAULT,
-#     "Retro-Bright": THEME_RETROBRIGHT
-# }
-
 def get_theme(name: str) -> Theme:
-    """Retrieves a theme by name, falling back to default if not found."""
-    return AVAILABLE_THEMES.get(name, THEME_DEFAULT)
+    """Retrieves a Theme instance by name, falling back to default if missing or unconfigured."""
+    theme = AVAILABLE_THEMES.get(name, THEME_DEFAULT)
+    return theme if isinstance(theme, Theme) else THEME_DEFAULT
 
 # THEME_PYTHON = Theme()
 # THEME_SPRING = Theme()

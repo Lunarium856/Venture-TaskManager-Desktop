@@ -113,19 +113,19 @@ class ProjectDetailPage(QWidget):
         headerBtnLayout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         headerBtnLayout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        btnEdit = EditIconButton(parent=headerWidget, animator=self.controller.animator)
+        btnEdit = EditIconButton(headerWidget, self.controller, 46)
         btnEdit.setFixedSize(36, 36)
         btnEdit.clicked.connect(self.editProjectPrompt)
 
-        btnTags = TagsIconButton(parent=headerWidget, animator=self.controller.animator)
+        btnTags = TagsIconButton(headerWidget, self.controller, 46)
         btnTags.setFixedSize(36, 36)
         btnTags.clicked.connect(self.archiveProjectPrompt)
 
-        btnArchive = ArchiveIconButton(parent=headerWidget, animator=self.controller.animator)
+        btnArchive = ArchiveIconButton(headerWidget, self.controller, 46)
         btnArchive.setFixedSize(36, 36)
         btnArchive.clicked.connect(self.archiveProjectPrompt)
 
-        btnDelete = DeleteIconButton(parent=headerWidget, animator=self.controller.animator)
+        btnDelete = DeleteIconButton(headerWidget, self.controller, 46)
         btnDelete.setFixedSize(36, 36)
         btnDelete.clicked.connect(self.deleteProjectPrompt)
 
@@ -146,7 +146,7 @@ class ProjectDetailPage(QWidget):
         self.headerPercentLabel.setFixedWidth(64)
         self.headerPercentLabel.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.headerPercentLabel.setStyleSheet(
-            f"color: {self.theme.card_project_text if percentValue < 100 else self.theme.state_pos_bg.hex2};"
+            f"color: {self.theme.card_project_text if percentValue < 100 else self.theme.card_progress.hex2};"
             "background: transparent; border: none;"
         )
 
@@ -289,7 +289,7 @@ class ProjectDetailPage(QWidget):
                 t_obj.project_ref = self.project
                 t_obj.widget_ref = None
 
-                task_widget = TaskCardWidget(t_obj, self.contentWidget, on_update_callback=self.saveAndRefreshTasks)
+                task_widget = TaskCardWidget(t_obj, self.contentWidget, self.controller, on_update_callback=self.saveAndRefreshTasks)
                 t_obj.widget_ref = task_widget
                 self.contentLayout.addWidget(task_widget)
 
@@ -562,14 +562,14 @@ class ProjectListPage(QWidget):
         self.btnCreateProject.clicked.connect(self.createProject)
         self.btnCreateProject.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
-        self.btnTags = TagsIconButton(self, self.animator, self.theme, 46)
+        self.btnTags = TagsIconButton(self, self.controller, 46)
         self.btnTags.setFixedSize(46, 46)
         self.btnTags.setStyleSheet(self.btnTags.styleSheet() + "border-width: 3px; border-radius: 18px;")
         self.btnTags.setToolTip("Customize Item Tags")
         self.btnTags.clicked.connect(self.controller.goToTags)
         self.btnTags.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
-        self.btnArchived = ArchiveIconButton(self, self.animator, self.theme, 46)
+        self.btnArchived = ArchiveIconButton(self, self.controller, 46)
         self.btnArchived.setFixedSize(46, 46)
         self.btnArchived.setStyleSheet(
             f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"

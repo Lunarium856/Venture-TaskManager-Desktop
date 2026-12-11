@@ -286,6 +286,10 @@ class TaskCardWidget(QFrame):
     def __init__(self, task, parent=None, controller=None, on_update_callback=None):
         super().__init__(parent)
         self.controller = controller
+        self.theme = self.controller.current_theme
+        self.activeFont = self.controller.activeJetFamFont
+        self.animator = self.controller.animator
+        self.json_handler = self.controller.json_handler
         self.task = task
         self.on_update_callback = on_update_callback
         self.task._last_animated_status = bool(self.task.status)
@@ -319,17 +323,11 @@ class TaskCardWidget(QFrame):
             self.sub_percentLabel.setText(f"{val}%")
 
     def setup_ui(self):
-        controller = self._get_host()
-        activeFont = controller.activeJetFamFont if controller else "Arial"
-        theme = controller.current_theme if controller else Themes.THEME_DEFAULT
-        self.animator = controller.animator if controller else None
-        json_handler = controller.json_handler
-
         completed = bool(self.task.status)
 
-        bg1 = theme.state_pos_bg.hex1 if completed else theme.card_task_bg.hex1
-        bg2 = theme.state_pos_bg.hex2 if completed else theme.card_task_bg.hex2
-        border_col = theme.state_pos_border if completed else theme.state_neutral_border
+        bg1 = self.theme.state_pos_bg.hex1 if completed else self.theme.card_task_bg.hex1
+        bg2 = self.theme.state_pos_bg.hex2 if completed else self.theme.card_task_bg.hex2
+        border_col = self.theme.state_pos_border if completed else self.theme.state_neutral_border
 
         self.setMinimumWidth(0)
         self.setObjectName("TaskCard")
@@ -358,21 +356,21 @@ class TaskCardWidget(QFrame):
         taskDetails.setSpacing(6)
 
         self.nameLabel = QLabel(f"{self.task.name}", self.taskContentWidget)
-        self.nameLabel.setFont(QFont(activeFont, 16, QFont.Weight.Bold))
+        self.nameLabel.setFont(QFont(self.activeFont, 16, QFont.Weight.Bold))
         self.nameLabel.setWordWrap(True)
-        self.nameLabel.setStyleSheet(f"color: {theme.core_hltext if not completed else theme.core_text}; border: none; background: transparent;")
+        self.nameLabel.setStyleSheet(f"color: {self.theme.core_hltext if not completed else self.theme.core_text}; border: none; background: transparent;")
 
         weight = getattr(self.task, "weight", None)
         weight_str = weight.name.replace("_", " ").title() if hasattr(weight, "name") else str(weight)
         self.weightLabel = QLabel(weight_str)
-        self.weightLabel.setFont(QFont(activeFont, 9, QFont.Weight.Light))
-        self.weightLabel.setStyleSheet(f"color: {theme.core_text}; border: none; background: transparent;")
+        self.weightLabel.setFont(QFont(self.activeFont, 9, QFont.Weight.Light))
+        self.weightLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
 
         deadline_str = getattr(self.task, 'deadline', "No Deadline")
-        readable_deadline = json_handler.parse_deadline_to_readable(deadline_str)
+        readable_deadline = self.json_handler.parse_deadline_to_readable(deadline_str)
         self.deadlineLabel = QLabel(f"Deadline: {readable_deadline}", self.taskContentWidget)
-        self.deadlineLabel.setFont(QFont(activeFont, 10, QFont.Weight.Bold))
-        self.deadlineLabel.setStyleSheet(f"color: {theme.core_text}; background: transparent; border: none;")
+        self.deadlineLabel.setFont(QFont(self.activeFont, 10, QFont.Weight.Bold))
+        self.deadlineLabel.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
 
         taskDetails.addWidget(self.nameLabel)
         taskDetails.addWidget(self.weightLabel)
@@ -381,28 +379,28 @@ class TaskCardWidget(QFrame):
         has_subtasks = bool(self.task.subtasks)
         if not has_subtasks:
             self.setToolTip("Mark as Done")  # TODO: tool tips toggleable via settings
-            self.checkbox = CustomCheckBox("", self.taskContentWidget, checkmark_color=theme.card_project_text)
+            self.checkbox = CustomCheckBox("", self.taskContentWidget, checkmark_color=self.theme.card_project_text)
             self.checkbox.setChecked(bool(self.task.status))
-            self.checkbox.setFont(QFont(activeFont, 14, QFont.Weight.Bold))
+            self.checkbox.setFont(QFont(self.activeFont, 14, QFont.Weight.Bold))
             self.checkbox.stateChanged.connect(self.onCheckboxChanged)
             
-            chk_border = theme.state_pos_border if completed else theme.state_neutral_border
+            chk_border = self.theme.state_pos_border if completed else self.theme.state_neutral_border
             
             self.checkbox.setStyleSheet(
                 f"QCheckBox {{"
-                f"    color: {theme.card_project_text};"
+                f"    color: {self.theme.card_project_text};"
                 f"    background: transparent;"
                 f"    border: none; outline: none;"
                 f"}}"
                 f"QCheckBox::indicator {{"
                 f"    width: 32px; height: 32px;"
-                f"    background: {theme.state_neutral_bg.hex1};"
+                f"    background: {self.theme.state_neutral_bg.hex1};"
                 f"    border: 2px solid {chk_border}; border-radius: 12px;"
                 f"    outline: none;"
                 f"}}"
                 f"QCheckBox::indicator:checked {{"
-                f"    background: {theme.state_pos_border};"
-                f"    border: 2px solid {theme.state_pos_border};"
+                f"    background: {self.theme.state_pos_border};"
+                f"    border: 2px solid {self.theme.state_pos_border};"
                 f"    outline: none;"
                 f"}}"
             )
@@ -422,17 +420,17 @@ class TaskCardWidget(QFrame):
             progBar.setFixedHeight(10)
             progBar.setStyleSheet(
                 "QProgressBar {"
-                f"border: 2px solid {theme.core_border}; border-radius: 4px; background-color: {theme.core_border};"
+                f" border: 2px solid {self.theme.core_border}; border-radius: 4px; background-color: {self.theme.core_border};"
                 "}"
                 "QProgressBar::chunk { "
-                f"background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {theme.card_progress.hex1}, stop:0.9 {theme.card_progress.hex2});"
-                "   border-radius: 2px; }"
+                f" background: qlineargradient(x1:0, y:0.5, x2:1, y2:0.5, stop:0.2 {self.theme.card_progress.hex1}, stop:0.9 {self.theme.card_progress.hex2});"
+                "  border-radius: 2px; }"
             )
             
             percentVal = int(getattr(self.task, 'progress', 0.0))
             percentLabel = QLabel(f"{percentVal}%", self.taskContentWidget)
-            percentLabel.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
-            percentLabel.setStyleSheet(f"color: {theme.card_project_text}; background: transparent; border: none;")
+            percentLabel.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
+            percentLabel.setStyleSheet(f"color: {self.theme.card_project_text}; background: transparent; border: none;")
 
             progDetails.addWidget(percentLabel)
             progDetails.addWidget(progBar)
@@ -448,14 +446,14 @@ class TaskCardWidget(QFrame):
         
         btnPlus = HoverButton("+", parent=self.taskContentWidget, animator=self.animator)
         btnPlus.setFixedSize(32, 32)
-        btnPlus.setFont(QFont(activeFont, 12, QFont.Weight.Bold))
+        btnPlus.setFont(QFont(self.activeFont, 12, QFont.Weight.Bold))
         btnPlus.setStyleSheet(
-            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {theme.state_pos_bg.hex1}, stop:0.8 {theme.state_pos_bg.hex2});"
-            f"color: {theme.core_buttontext};"
-            f"border: 2px solid {theme.state_pos_border}; border-radius: 8px;"
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"color: {self.theme.core_buttontext};"
+            f"border: 2px solid {self.theme.state_pos_border}; border-radius: 8px;"
             f"outline: none;"
         )
-        btnPlus.setHoverData(["border"], [theme.state_pos_border], [theme.state_pos_border_hover])
+        btnPlus.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
         btnPlus.setToolTip("Add Subtask")
         btnPlus.clicked.connect(self.createSubtaskPrompt)
 
@@ -474,21 +472,14 @@ class TaskCardWidget(QFrame):
 
         if has_subtasks:
             for sub in self.task.subtasks:
-                sub.controller_ref = controller
                 subtaskCard = SubtaskCardWidget(sub, self, self.controller, on_update_callback=self.on_update_callback)
                 contentContainer.addWidget(subtaskCard)
 
     def eventFilter(self, obj, event):
         if obj is self and not bool(self.task.subtasks):
-            controller = self._get_host()
-            theme = (
-                controller.current_theme
-                if controller and hasattr(controller, "current_theme")
-                else Themes.THEME_DEFAULT
-            )
             completed = bool(self.task.status)
-            b_col = theme.state_pos_border if completed else theme.state_neutral_border
-            hl_col = theme.state_pos_border_hover
+            b_col = self.theme.state_pos_border if completed else self.theme.state_neutral_border
+            hl_col = self.theme.state_pos_border_hover
 
             if event.type() == QEvent.Type.Enter:
                 if self.animator:
@@ -515,17 +506,17 @@ class TaskCardWidget(QFrame):
         new_status = (state == Qt.CheckState.Checked.value or state == 2)
         self.task.status = new_status
 
-        controller = self._get_host()
-        theme = controller.current_theme if controller else Themes.THEME_DEFAULT
+        # controller = self._get_host()
+        # theme = controller.current_theme if controller else Themes.THEME_DEFAULT
         
-        start_bg1 = theme.card_task_bg.hex1 if new_status else theme.state_pos_bg.hex1
-        end_bg1 = theme.state_pos_bg.hex1 if new_status else theme.card_task_bg.hex1
+        start_bg1 = self.theme.card_task_bg.hex1 if new_status else self.theme.state_pos_bg.hex1
+        end_bg1 = self.theme.state_pos_bg.hex1 if new_status else self.theme.card_task_bg.hex1
 
-        start_bg2 = theme.card_task_bg.hex2 if new_status else theme.state_pos_bg.hex2
-        end_bg2 = theme.state_pos_bg.hex2 if new_status else theme.card_task_bg.hex2
+        start_bg2 = self.theme.card_task_bg.hex2 if new_status else self.theme.state_pos_bg.hex2
+        end_bg2 = self.theme.state_pos_bg.hex2 if new_status else self.theme.card_task_bg.hex2
         
-        start_text = theme.card_progress.hex2 if new_status else theme.core_text
-        end_text = theme.core_text if new_status else theme.card_progress.hex2
+        start_text = self.theme.core_hltext if new_status else self.theme.core_text
+        end_text = self.theme.core_text if new_status else self.theme.core_hltext
 
         if self.animator:
             self.animator.animateGradient(self, start_bg1, end_bg1, start_bg2, end_bg2, duration=150, direction="vertical")
@@ -1111,65 +1102,66 @@ class CustomDropdown(QComboBox):
         self.controller = controller
         self.theme = self.controller.current_theme
 
+        _stylesheet = (
+            f"QComboBox {{"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"    color: {self.theme.core_text}; outline: none;"
+            f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 5px 10px;"
+            f"}}"
+            f"QComboBox::drop-down {{"
+            f"    subcontrol-origin: padding; subcontrol-position: top right;"
+            f"    width: 28px;"
+            f"    background-color: #ffffff;"
+            # f"    border-left: 2px solid {self.theme.core_border};"
+            f"    border-top-right-radius: 7px;"
+            f"    border-bottom-right-radius: 7px;"
+            f"}}"
+            f"QComboBox::down-arrow {{" # TODO: Replace with custom image
+            f"    image: none;"
+            f"    border-left: 5px solid transparent;"
+            f"    border-right: 5px solid transparent;"
+            f"    border-top: 6px solid {self.theme.core_border};"
+            f"    margin-right: 2px;"
+            f"}}"
+            f"QComboBox QAbstractItemView {{"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.card_project_bg.hex1}, stop:0.8 {self.theme.card_project_bg.hex2});"
+            f"    color: {self.theme.core_text};"
+            f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 4px;" 
+            f"}}"
+            f"QComboBox QAbstractItemView::item:selected {{"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
+            f"    color: {self.theme.core_buttontext};"
+            f"    border: none; border-radius: 6px; padding: 6px;"
+            f"}}"
+            f"QComboBox QAbstractItemView::item:hover {{"
+            f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_header_bg.hex1}, stop:0.8 {self.theme.core_header_bg.hex2});"
+            f"    color: {self.theme.core_hltext};"
+            f"    border: none; border-radius: 6px; padding: 6px;"
+            f"}}"
+            f"QComboBox QAbstractItemView QScrollBar:vertical {{"
+            f"    background: {getattr(self.theme, 'scroll_track', '#1a1a1a')};"
+            f"    width: 10px;"
+            f"    margin: 4px 2px 4px 2px;"
+            f"    border: 1px solid {getattr(self.theme, 'scroll_border', '#333333')}; border-radius: 5px;"
+            f"}}"
+            f"QComboBox QAbstractItemView QScrollBar::handle:vertical {{"
+            f"    background: {getattr(self.theme, 'scroll_handle', '#4a4a4a')};"
+            f"    border-radius: 4px;"
+            f"    min-height: 20px;"
+            f"}}"
+            f"QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {{"
+            f"    background: {getattr(self.theme, 'scroll_handle_hover', '#6a6a6a')};"
+            f"}}"
+            f"QComboBox QAbstractItemView QScrollBar::add-line:vertical, "
+            f"QComboBox QAbstractItemView QScrollBar::sub-line:vertical {{"
+            f"    height: 0px;"
+            f"    background: none;"
+            f"}}"
+        )
+
         if stylesheet_override:
-            self.setStyleSheet(self.stylesheet_override)
-        else:
-            self.setStyleSheet(
-                f"QComboBox {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
-                f"    color: {self.theme.core_text}; outline: none;"
-                f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 5px 10px;"
-                f"}}"
-                f"QComboBox::drop-down {{"
-                f"    subcontrol-origin: padding; subcontrol-position: top right;"
-                f"    width: 28px;"
-                f"    background-color: {self.theme.core_text};"
-                # f"    border-left: 2px solid {self.theme.core_border};"
-                f"    border-top-right-radius: 7px;"
-                f"    border-bottom-right-radius: 7px;"
-                f"}}"
-                f"QComboBox::down-arrow {{" # TODO: Replace with custom image
-                f"    image: none;"
-                f"    border-left: 5px solid transparent;"
-                f"    border-right: 5px solid transparent;"
-                f"    border-top: 6px solid {self.theme.core_border};"
-                f"    margin-right: 2px;"
-                f"}}"
-                f"QComboBox QAbstractItemView {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.card_project_bg.hex1}, stop:0.8 {self.theme.card_project_bg.hex2});"
-                f"    color: {self.theme.core_text};"
-                f"    border: 3px solid {self.theme.core_border}; border-radius: 10px; padding: 4px;" 
-                f"}}"
-                f"QComboBox QAbstractItemView::item:selected {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.8 {self.theme.state_pos_bg.hex2});"
-                f"    color: {self.theme.core_buttontext};"
-                f"    border: none; border-radius: 6px; padding: 6px;"
-                f"}}"
-                f"QComboBox QAbstractItemView::item:hover {{"
-                f"    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.card_task_bg.hex1}, stop:0.8 {self.theme.card_task_bg.hex2});"
-                f"    color: {self.theme.core_buttontext};"
-                f"    border: none; border-radius: 6px; padding: 6px;"
-                f"}}"
-                f"QComboBox QAbstractItemView QScrollBar:vertical {{"
-                f"    background: {getattr(self.theme, 'scroll_track', '#1a1a1a')};"
-                f"    width: 10px;"
-                f"    margin: 4px 2px 4px 2px;"
-                f"    border: 1px solid {getattr(self.theme, 'scroll_border', '#333333')}; border-radius: 5px;"
-                f"}}"
-                f"QComboBox QAbstractItemView QScrollBar::handle:vertical {{"
-                f"    background: {getattr(self.theme, 'scroll_handle', '#4a4a4a')};"
-                f"    border-radius: 4px;"
-                f"    min-height: 20px;"
-                f"}}"
-                f"QComboBox QAbstractItemView QScrollBar::handle:vertical:hover {{"
-                f"    background: {getattr(self.theme, 'scroll_handle_hover', '#6a6a6a')};"
-                f"}}"
-                f"QComboBox QAbstractItemView QScrollBar::add-line:vertical, "
-                f"QComboBox QAbstractItemView QScrollBar::sub-line:vertical {{"
-                f"    height: 0px;"
-                f"    background: none;"
-                f"}}"
-            )
+            _stylesheet += self.style
+        self.setStyleSheet(_stylesheet)
 
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.view().setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -1497,36 +1489,69 @@ class DueTasksPopup(QWidget):
         layout.setSpacing(4)
 
         header = QLabel(f"DUE {date_label.upper()}", self)
-        header.setFont(QFont(active_font, 9, QFont.Weight.Bold))
-        header.setStyleSheet(f"color: {self.theme.core_hltext}; background: transparent; border: none;")
+        header.setFont(QFont(active_font, 14, QFont.Weight.Bold))
+        header.setStyleSheet(
+                f"color: {self.theme.core_text};"
+                f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.core_header_bg.hex1}, stop:0.9 {self.theme.core_header_bg.hex2});"
+                "border: none; border-radius: 6px;"
+                "padding: 4px;"
+            )
         layout.addWidget(header)
 
         maxStrLen = 25
         # Projects List
         if project_names:
             projs_hdr = QLabel("PROJECTS", self)
-            projs_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
-            projs_hdr.setStyleSheet(f"color: {self.theme.card_progress.hex2}; background: transparent; border: none; margin-top: 2px;")
+            projs_hdr.setFont(QFont(active_font, 10, QFont.Weight.Bold))
+            projs_hdr.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            projs_hdr.setStyleSheet(
+                f"color: {self.theme.core_buttontext};"
+                f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.card_progress.hex1}, stop:0.9 {self.theme.card_progress.hex2});"
+                "border: none; border-radius: 6px;"
+                "padding: 4px; margin-top: 2px;"
+            )
             layout.addWidget(projs_hdr)
 
-            for name in project_names:
+            projects_rendered = project_names[:5]
+            projects_extra = len(project_names[5:])
+            for name in projects_rendered:
                 item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + '...'}", self)
-                item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
+                item_lbl.setFont(QFont(active_font, 10))
                 item_lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
                 layout.addWidget(item_lbl)
+
+            if projects_extra:
+                extra_lbl = QLabel(f"+ {projects_extra} more project{'s' if projects_extra != 1 else ''}")
+                extra_lbl.setFont(QFont(active_font, 8, QFont.Weight.Bold))
+                extra_lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
+                layout.addWidget(extra_lbl)
 
         # Tasks List
         if task_names:
             tasks_hdr = QLabel("TASKS", self)
-            tasks_hdr.setFont(QFont(active_font, 8, QFont.Weight.Bold))
-            tasks_hdr.setStyleSheet(f"color: {self.theme.state_pos_bg.hex2}; background: transparent; border: none; margin-top: 2px;")
+            tasks_hdr.setFont(QFont(active_font, 10, QFont.Weight.Bold))
+            tasks_hdr.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            tasks_hdr.setStyleSheet(
+                f"color: {self.theme.core_buttontext};"
+                f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.9 {self.theme.state_pos_bg.hex2});"
+                "border: none; border-radius: 6px;"
+                "padding: 4px; margin-top: 10px;"
+            )
             layout.addWidget(tasks_hdr)
 
-            for name in task_names:
+            tasks_rendered = task_names[:5]
+            tasks_extra = len(task_names[5:])
+            for name in tasks_rendered:
                 item_lbl = QLabel(f"• {name if len(name) < maxStrLen else name[:maxStrLen].rstrip() + '...'}", self)
-                item_lbl.setFont(QFont(active_font, 10, QFont.Weight.Bold))
+                item_lbl.setFont(QFont(active_font, 10))
                 item_lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
                 layout.addWidget(item_lbl)
+
+            if tasks_extra:
+                extra_lbl = QLabel(f"+ {tasks_extra} more task{'s' if tasks_extra != 1 else ''}")
+                extra_lbl.setFont(QFont(active_font, 8, QFont.Weight.Bold))
+                extra_lbl.setStyleSheet(f"color: {self.theme.core_text}; background: transparent; border: none;")
+                layout.addWidget(extra_lbl)
 
     def popupAt(self, target_pos: QPoint, bounds_rect: QRect):
         self.adjustSize()

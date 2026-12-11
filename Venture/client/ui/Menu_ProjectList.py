@@ -569,6 +569,7 @@ class ProjectListPage(QWidget):
         self.btnTags.clicked.connect(self.controller.goToTags)
         self.btnTags.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
+        self.showing_archived = False
         self.btnArchived = ArchiveIconButton(self, self.controller, 46)
         self.btnArchived.setFixedSize(46, 46)
         self.btnArchived.setStyleSheet(
@@ -578,7 +579,7 @@ class ProjectListPage(QWidget):
             f"outline: none;"
         )
         self.btnArchived.setToolTip("View Archived Projects")
-        self.btnArchived.clicked.connect(lambda: self.populateGrid(render_active=False))
+        self.btnArchived.clicked.connect(self.toggleArchiveView)
         self.btnArchived.setHoverData(["border"], [self.theme.state_pos_border], [self.theme.state_pos_border_hover])
 
         self.topActionBarLayout.addWidget(self.pageLabel)
@@ -692,13 +693,24 @@ class ProjectListPage(QWidget):
         self.mainContentLayout.addLayout(bottomBarLayout)
 
         self.populateGrid()
+        self._initialized_once = True
 
     def showEvent(self, event):
         super().showEvent(event)
+        if not getattr(self, "_initialized_once", False):
+            self._initialized_once = True
+            return
         self.populateGrid()
 
-    def populateGrid(self, render_active:bool=True):
-        """Populate the Project List with cards. \nSet render_active to False to populate the grid with Archived projects."""
+    def populateGrid(self, render_active: bool | None = None):
+        """Populate the Project List with cards. Set render_active to False to populate the grid with Archived projects."""
+        if render_active is None:
+            render_active = not self.showing_archived
+        else:
+            self.showing_archived = not bool(render_active)
+
+        self.pageLabel.setText("ARCHIVED PROJECTS" if self.showing_archived else "ACTIVE PROJECTS")
+
         while self.projectsGrid.count():
             item = self.projectsGrid.takeAt(0)
             if item.widget():
@@ -708,10 +720,10 @@ class ProjectListPage(QWidget):
         if not all_projects:
             self.noProjectsView()
             return
-        
+
         for p in all_projects:
             p.update_elapsed_time()
-        self.json_handler.save_projects_to_json(all_projects)
+
         show_archived = not render_active
         self.saved_projects = [
             p for p in all_projects
@@ -765,7 +777,12 @@ class ProjectListPage(QWidget):
         render_chunk(0, 0, 0)
 
     def noProjectsView(self):
-        self.emptyProjectsAlert = QLabel("You currently have no projects.\n\nClick the '+' button above to start one.", self)
+        self.emptyProjectsAlert = QLabel(
+            "You currently have no projects.\n\nClick the '+' button above to start one."
+            if not self.showing_archived
+            else "You have no archived projects", 
+            self
+        )
         self.emptyProjectsAlert.setFont(QFont(self.activeJetFamFont, 16, QFont.Weight.Bold))
         self.emptyProjectsAlert.setStyleSheet(
             f"color: {self.theme.core_text}; text-align: center; border: none; background: transparent;"
@@ -809,6 +826,47 @@ class ProjectListPage(QWidget):
         all_projects.append(new_proj)
         self.json_handler.save_projects_to_json(all_projects)
         self.populateGrid()
+
+    def toggleArchiveView(self):
+        """Switches between Active Projects and Archived Projects views."""
+        self.showing_archived = not self.showing_archived
+        if self.showing_archived:
+            start_bg1, end_bg1 = self.theme.state_pos_bg.hex1, self.theme.state_neg_bg.hex1
+            start_bg2, end_bg2 = self.theme.state_pos_bg.hex2, self.theme.state_neg_bg.hex2
+            border_col = self.theme.core_border
+            self.btnArchived.setToolTip("View Active Projects")
+        else:
+            start_bg1, end_bg1 = self.theme.state_neg_bg.hex1, self.theme.state_pos_bg.hex1
+            start_bg2, end_bg2 = self.theme.state_neg_bg.hex2, self.theme.state_pos_bg.hex2
+            border_col = self.theme.state_pos_border
+            self.btnArchived.setToolTip("View Archived Projects")
+
+        def _format_archive_btn(grad_str, _c1, _c2):
+            return (
+                f"background: {grad_str};"
+                f"color: {self.theme.core_buttontext};"
+                f"border: 3px solid {border_col}; border-radius: 18px;"
+                f"outline: none;"
+            )
+
+        if self.animator:
+            self.animator.animateGradient(
+                self.btnArchived,
+                start_bg1,
+                end_bg1,
+                start_bg2,
+                end_bg2,
+                duration=200,
+                direction="diagonal",
+                extra_style_fn=_format_archive_btn,
+            )
+        else:
+            self.btnArchived.setStyleSheet(_format_archive_btn(
+                f"qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {end_bg1}, stop:0.8 {end_bg2})",
+                end_bg1,
+                end_bg2,
+            ))
+        self.populateGrid(render_active=not self.showing_archived)
 
     def showSortMenu(self):
         """Displays a popup menu with sorting criteria options."""
@@ -913,22 +971,25 @@ class ProjectListPage(QWidget):
         if not all_projects:
             return
 
-        active_projects = [p for p in all_projects if not getattr(p, 'is_archived', False)]
+        target_projects = [
+            p for p in all_projects
+            if bool(getattr(p, 'is_archived', False)) == self.showing_archived
+        ]
 
         if criteria == "name":
-            active_projects.sort(key=lambda p: p.name.lower(), reverse=not self.is_ascending)
+            target_projects.sort(key=lambda p: p.name.lower(), reverse=not self.is_ascending)
         elif criteria == "deadline":
-            active_projects.sort(key=lambda p: p.deadline if p.deadline and p.deadline != "No Deadline" else "9999-12-31", reverse=not self.is_ascending)
+            target_projects.sort(key=lambda p: p.deadline if p.deadline and p.deadline != "No Deadline" else "9999-12-31", reverse=not self.is_ascending)
         elif criteria == "progress":
-            active_projects.sort(key=lambda p: p.progress, reverse=not self.is_ascending)
+            target_projects.sort(key=lambda p: p.progress, reverse=not self.is_ascending)
         elif criteria == "status":
-            active_projects.sort(key=lambda p: p.status.value, reverse=not self.is_ascending)
+            target_projects.sort(key=lambda p: p.status.value, reverse=not self.is_ascending)
         elif criteria == "total_tasks":
-            active_projects.sort(key=lambda p: sum(1 + len(getattr(t, "subtasks", []) or []) for t in (getattr(p, "tasks", []) or [])), reverse=not self.is_ascending)
+            target_projects.sort(key=lambda p: sum(1 + len(getattr(t, "subtasks", []) or []) for t in (getattr(p, "tasks", []) or [])), reverse=not self.is_ascending)
 
         # TODO: Persistent sorting settings. Choose whether this is enabled within Settings.
-        self.saved_projects = active_projects
-        self.refreshGridWithSortedProjects(active_projects)
+        self.saved_projects = target_projects
+        self.refreshGridWithSortedProjects(target_projects)
 
     def refreshGridWithSortedProjects(self, sorted_list):
         """Helper to render the grid using a specific sorted list order."""

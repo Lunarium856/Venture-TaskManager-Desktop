@@ -10,9 +10,9 @@ sys.path.append(os.path.join(client_dir, 'core'))
 sys.path.append(os.path.join(client_dir, 'data'))
 
 import AnimationHandler, SettingsHandler, JSONHandler, Menu_ProjectList, Menu_About, Menu_Archive, Menu_Calendar, Menu_Tags, Menu_Settings, Themes
-from CustomWidgets import CustomStackedWidget, ToastNotification, TooltipInterceptor, _NoFocusRectStyle
+from CustomWidgets import CustomStackedWidget, HoverButton, ToastNotification, TooltipInterceptor, _NoFocusRectStyle
 from PyQt6.QtCore import Qt, QCoreApplication, QSize, QTimer, QObject, QEvent
-from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel, QWidget, QVBoxLayout, QHBoxLayout, QPushButton
+from PyQt6.QtWidgets import QApplication, QMainWindow, QLabel, QWidget, QVBoxLayout, QHBoxLayout
 from PyQt6.QtGui import QIcon, QColor, QFont, QFontDatabase, QBrush, QPalette, QLinearGradient
 import ctypes
 
@@ -119,10 +119,10 @@ class MainController(QMainWindow):
         self.label_appname.setStyleSheet(f"color: {self.current_theme.core_text} ; border: none; background: transparent;")
         self.label_appname.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
-        self.sidebar_button_main = QPushButton(" Projects", self)
-        self.sidebar_button_calendar = QPushButton(" Calendar", self)
-        self.sidebar_button_settings = QPushButton(" Settings", self)
-        self.sidebar_button_about = QPushButton(" About", self)
+        self.sidebar_button_main = HoverButton(" Projects", self, animator=self.animator)
+        self.sidebar_button_calendar = HoverButton(" Calendar", self, animator=self.animator)
+        self.sidebar_button_settings = HoverButton(" Settings", self, animator=self.animator)
+        self.sidebar_button_about = HoverButton(" About", self, animator=self.animator)
 
         self.sidebarBtnList = [self.sidebar_button_main, self.sidebar_button_calendar,
                                self.sidebar_button_settings, self.sidebar_button_about]
@@ -136,7 +136,6 @@ class MainController(QMainWindow):
 
         self.activeButton = self.sidebar_button_main
         self.activeButton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.activeButton.removeEventFilter(self)
 
         for icon, button in zip(self.iconList, self.sidebarBtnList):
             if os.path.exists(icon):
@@ -163,8 +162,8 @@ class MainController(QMainWindow):
                 f"border-radius: 12px;"
             )
             self.sidebarButtonLayout.addWidget(button, alignment=Qt.AlignmentFlag.AlignHCenter)
-            if button != self.activeButton:
-                button.installEventFilter(self)
+
+        self._refresh_sidebar_hovers()
 
         self.sidebar_button_main.clicked.connect(self.goToProjects)
         self.sidebar_button_calendar.clicked.connect(self.goToCalendar)
@@ -192,10 +191,12 @@ class MainController(QMainWindow):
 
     def init_Pages(self):
         self.pages = {}
+        self.to_update = set()
+
         self.page_project_list = Menu_ProjectList.ProjectListPage(self)
         self.stackedWidget.addWidget(self.page_project_list)
         self.pages["Projects"] = self.page_project_list
-        
+
         self.page_calendar = Menu_Calendar.CalendarPage(self)
         self.stackedWidget.addWidget(self.page_calendar)
         self.pages["Calendar"] = self.page_calendar
@@ -228,11 +229,62 @@ class MainController(QMainWindow):
 
         self.stackedWidget.setCurrentWidget(self.page_project_list)
 
+    def _page_constructors(self):
+        return {
+            "Projects": lambda: Menu_ProjectList.ProjectListPage(self),
+            "Calendar": lambda: Menu_Calendar.CalendarPage(self),
+            # "Tags": lambda: Menu_Tags.TagsPage(self),
+            "Archive": lambda: Menu_Archive.ArchivePage(self),
+            "Settings": lambda: Menu_Settings.SettingsPage(self),
+            "About": lambda: Menu_About.AboutPage(self),
+        }
+
+    def _rebuild_page(self, key: str):
+        constructors = self._page_constructors()
+        if key not in constructors:
+            return None
+
+        old_widget = self.pages.get(key)
+        old_rank = self.page_hierarchy.get(old_widget) if old_widget is not None else None
+
+        new_widget = constructors[key]()
+        self.stackedWidget.addWidget(new_widget)
+        self.pages[key] = new_widget
+
+        if old_rank is not None:
+            self.page_hierarchy.pop(old_widget, None)
+            self.page_hierarchy[new_widget] = old_rank
+
+        if key == "Projects":
+            self.page_project_list = new_widget
+        elif key == "Calendar":
+            self.page_calendar = new_widget
+        elif key == "Archive":
+            self.page_archive = new_widget
+        elif key == "Settings":
+            self.page_settings = new_widget
+        elif key == "About":
+            self.page_about = new_widget
+
+        if old_widget is not None:
+            self.stackedWidget.removeWidget(old_widget)
+            old_widget.deleteLater()
+
+        self.to_update.discard(key)
+        return new_widget
+
+    def ensure_page_fresh(self, target_widget):
+        key = next((k for k, v in getattr(self, "pages", {}).items() if v is target_widget), None)
+        if key and key in getattr(self, "to_update", ()):
+            return self._rebuild_page(key) or target_widget
+        return target_widget
+
     def navigateTo(self, target_widget, priority=False):
         """Switches views with sliding entrance/exit animations based on stack hierarchy ranks or the optional priority flag"""
         if self.stackedWidget.is_animating:
             return
-        
+
+        target_widget = self.ensure_page_fresh(target_widget)
         current_widget = self.stackedWidget.currentWidget()
         if current_widget == target_widget:
             return
@@ -307,25 +359,49 @@ class MainController(QMainWindow):
         )
         self._active_toast.showToast()
 
+    def _refresh_sidebar_hovers(self):
+        t = self.current_theme
+        for btn in self.sidebarBtnList:
+            prev = getattr(btn, "_hover_binder_filter", None)
+            if prev is not None:
+                btn.removeEventFilter(prev)
+                btn._hover_binder_filter = None
+
+            if btn != self.activeButton:
+                btn.setHoverData(
+                    ["text", "icon", "background", "border"],
+                    [t.sidebar_text, t.sidebar_text, t.sidebar_bg_btn, t.sidebar_border],
+                    [t.sidebar_hover_text, t.sidebar_hover_text, t.sidebar_hover_bg, t.sidebar_hover_border],
+                )
+
     def updateSidebar(self, new_active_btn):
         if not new_active_btn or self.activeButton == new_active_btn:
             return
-        
+
         old_btn = self.activeButton
         old_btn.clearFocus()
         self.activeButton = new_active_btn
         new_active_btn.clearFocus()
-        
+
         for btn in self.sidebarBtnList:
             if btn != self.activeButton:
                 btn.setStyleSheet(
                     f"color: {self.current_theme.sidebar_text};"
-                    f"border: 2px solid {self.current_theme.sidebar_border}; "
-                    f"outline: none; text-align: left; padding: 8px 12px; "
-                    f"background: {self.current_theme.sidebar_bg_btn}; border-radius: 12px;"
+                    f"border: 2px solid {self.current_theme.sidebar_border};"
+                    f"outline: none; text-align: left; padding: 8px 12px;"
+                    f"background: {self.current_theme.sidebar_bg_btn};"
+                    f"border-radius: 12px;"
                 )
-                self.animator.runAnimation(btn, "icon", QColor(f"{self.current_theme.core_hltext}"), QColor(f"{self.current_theme.sidebar_text}"), duration=1)
-                btn.installEventFilter(self)
+                self.animator.runAnimation(
+                    btn,
+                    "icon",
+                    QColor(self.current_theme.core_hltext),
+                    QColor(self.current_theme.sidebar_text),
+                    duration=150,
+                )
+
+        self.updateActiveBtn(self.activeButton, animate=False)
+        self._refresh_sidebar_hovers()
 
         self.animator.animateOnHover(
             old_btn,
@@ -333,8 +409,8 @@ class MainController(QMainWindow):
             [
                 QColor(f"{self.current_theme.core_hltext}"), 
                 QColor(f"{self.current_theme.core_hltext}"), 
-                QColor(f"{self.current_theme.sidebar_hover_text}"), 
-                QColor(f"{self.current_theme.sidebar_hover_bg}")
+                QColor(f"{self.current_theme.sidebar_hover_bg}"), 
+                QColor(f"{self.current_theme.sidebar_hover_border}")
             ],
             [
                 QColor(f"{self.current_theme.sidebar_text}"), 
@@ -350,7 +426,6 @@ class MainController(QMainWindow):
             "outline: none; text-align: left; padding: 8px 12px;"
             "background: transparent; border-radius: 12px;"
         )
-        old_btn.installEventFilter(self)
 
         self.animator.animateOnHover(
             new_active_btn,
@@ -369,7 +444,7 @@ class MainController(QMainWindow):
             ],
             duration=200
         )
-        new_active_btn.removeEventFilter(self)
+        self._refresh_sidebar_hovers()
 
     def updateActiveBtn(self, button, animate=True):
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -387,59 +462,6 @@ class MainController(QMainWindow):
                 return True
             return False
 
-        if isinstance(obj, QPushButton) and obj in self.sidebarBtnList and obj != self.activeButton:
-            if event.type() == QEvent.Type.Enter:
-                anim = self.animator.animateOnHover(
-                    obj,
-                    ["text", "icon", "background", "border"],
-                    [
-                        QColor(f"{self.current_theme.sidebar_text}"), 
-                        QColor(f"{self.current_theme.sidebar_text}"), 
-                        QColor(f"{self.current_theme.sidebar_bg_btn}"), 
-                        QColor(f"{self.current_theme.sidebar_border}")
-                    ],
-                    [
-                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
-                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
-                        QColor(f"{self.current_theme.sidebar_hover_bg}"), 
-                        QColor(f"{self.current_theme.sidebar_hover_border}")
-                    ],
-                    duration=200
-                )
-                anim.finished.connect(lambda: obj.setStyleSheet(
-                    f"color: {self.current_theme.sidebar_hover_text};"
-                    f"border: 2px solid {self.current_theme.sidebar_hover_border};"
-                    f"outline: none; text-align: left; padding: 8px 12px;"
-                    f"background: {self.current_theme.sidebar_hover_bg};"
-                    f"border-radius: 12px;"
-                ))
-                return True
-            elif event.type() == QEvent.Type.Leave:
-                anim = self.animator.animateOnHover(
-                    obj,
-                    ["text", "icon", "background", "border"],
-                    [
-                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
-                        QColor(f"{self.current_theme.sidebar_hover_text}"), 
-                        QColor(f"{self.current_theme.sidebar_hover_bg}"), 
-                        QColor(f"{self.current_theme.sidebar_hover_border}")
-                    ],
-                    [
-                        QColor(f"{self.current_theme.sidebar_text}"), 
-                        QColor(f"{self.current_theme.sidebar_text}"), 
-                        QColor(f"{self.current_theme.sidebar_bg_btn}"), 
-                        QColor(f"{self.current_theme.sidebar_border}")
-                    ],
-                    duration=200
-                )
-                anim.finished.connect(lambda: obj.setStyleSheet(
-                    f"color: {self.current_theme.sidebar_text};"
-                    f"border: 2px solid {self.current_theme.sidebar_border};"
-                    f"outline: none; text-align: left; padding: 8px 12px;"
-                    f"background: {self.current_theme.sidebar_bg_btn};"
-                    f"border-radius: 12px;"
-                ))
-                return True
         return super().eventFilter(obj, event)
 
     def setBGColour(self):
@@ -483,33 +505,25 @@ class MainController(QMainWindow):
                     f"background: {theme.sidebar_bg_btn}; border-radius: 12px;"
                 )
         self.updateActiveBtn(self.activeButton, animate=False)
+        self._refresh_sidebar_hovers()
+        self.to_update = set(getattr(self, "pages", {}).keys())
 
-        # Capture active page or open ProjectDetailPage before rebuilding
         current_widget = self.stackedWidget.currentWidget()
-        active_project = (
-            current_widget.project
-            if isinstance(current_widget, Menu_ProjectList.ProjectDetailPage)
-            else None
-        )
-        active_key = next(
-            (k for k, v in getattr(self, "pages", {}).items() if v is current_widget),
-            "Settings",
-        )
-
-        while self.stackedWidget.count() > 0:
-            w = self.stackedWidget.widget(0)
-            self.stackedWidget.removeWidget(w)
-            w.deleteLater()
-
-        self.init_Pages()
-
-        # Restore active view
-        if active_project is not None:
+        if isinstance(current_widget, Menu_ProjectList.ProjectDetailPage):
+            active_project = current_widget.project
             rebuilt_detail = Menu_ProjectList.ProjectDetailPage(self, active_project)
             self.stackedWidget.addWidget(rebuilt_detail)
             self.stackedWidget.setCurrentWidget(rebuilt_detail)
-        elif active_key in self.pages:
-            self.stackedWidget.setCurrentWidget(self.pages[active_key])
+            self.stackedWidget.removeWidget(current_widget)
+            current_widget.deleteLater()
+        else:
+            active_key = next(
+                (k for k, v in getattr(self, "pages", {}).items() if v is current_widget),
+                "Settings",
+            )
+            rebuilt_active = self._rebuild_page(active_key)
+            if rebuilt_active is not None:
+                self.stackedWidget.setCurrentWidget(rebuilt_active)
 
 
 if __name__ == "__main__":

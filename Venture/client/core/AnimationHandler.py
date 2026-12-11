@@ -212,6 +212,13 @@ class Animator(QObject):
                 active_map.clear()
             target.destroyed.connect(_cleanup_target_anims)
 
+        group = getattr(target, "_anim_group", None)
+        if group is not None:
+            try:
+                if group.state() == QParallelAnimationGroup.State.Running:
+                    group.stop()
+            except RuntimeError: pass
+        
         active_map = getattr(target, "_active_single_anims", None)
         if active_map is None:
             active_map = {}

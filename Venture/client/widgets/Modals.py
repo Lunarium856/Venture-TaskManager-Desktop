@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy, QVBoxLayout, QHBoxLayout, QGridLayout,
     QTextEdit, QLineEdit, QComboBox, QMessageBox
 )
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QPalette, QColor
 from DataModels import Weight
 from typing import Optional
 from CustomWidgets import HoverButton, CustomDropdown, IconPickerPopup
@@ -22,7 +22,7 @@ class CreateProjectOverlay(QWidget):
         self.controller = controller
         self.theme = controller.current_theme
 
-        self.selected_icon = "icon_settings_anim.png"
+        self.selected_icon = "icon_selectable_default_logo.png"
         self.icon_popup: Optional[IconPickerPopup] = None
 
         self.is_submitting = False
@@ -60,6 +60,7 @@ class CreateProjectOverlay(QWidget):
         nameLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.nameInput = QLineEdit()
         self.nameInput.setFont(label_font)
+        self.nameInput.setPlaceholderText("Enter Project Name")
         self.nameInput.setStyleSheet(
             f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
             f"border: 3px solid {self.theme.core_border};"
@@ -124,6 +125,7 @@ class CreateProjectOverlay(QWidget):
         descLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.descInput = QTextEdit()
         self.descInput.setFont(label_font)
+        self.descInput.setPlaceholderText("Enter Project Description")
         self.descInput.setFixedHeight(75)
         self.descInput.setStyleSheet(
             f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
@@ -354,8 +356,16 @@ class CreateProjectOverlay(QWidget):
     def acceptOverlay(self):
         if self.is_submitting:
             return
+
         name = self.nameInput.text().strip()
         readable_deadline, iso_deadline, dt_obj = self.get_deadline_values()
+
+        if not any(char.isalnum() for char in name):
+            palette = self.nameInput.palette()
+            palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(self.theme.state_neg_bg.hex1))
+            self.nameInput.setPlaceholderText("ERROR: NAME FIELD CANNOT BE EMPTY")
+            self.nameInput.setPalette(palette)
+            return
 
         if dt_obj < datetime.date.today():
             QMessageBox.warning(self, "Invalid Deadline", "The deadline cannot be set to a date before the current date.")
@@ -589,6 +599,7 @@ class CreateTaskOverlay(QWidget):
         nameLabel.setStyleSheet(f"color: {self.theme.core_text}; border: none; background: transparent;")
         self.nameInput = QLineEdit()
         self.nameInput.setFont(label_font)
+        self.nameInput.setPlaceholderText("Enter Task Name")
         self.nameInput.setStyleSheet(
             f"background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0.2 {self.theme.core_section_bg.hex1}, stop:0.8 {self.theme.core_section_bg.hex2});"
             f"border: 3px solid {self.theme.core_border};"
@@ -716,7 +727,8 @@ class CreateTaskOverlay(QWidget):
             else:
                 self.dayDropdown.setCurrentIndex(min(len(day_items) - 1, int(current_day) - 1 if current_day.isdigit() else 0))
             self.dayDropdown.blockSignals(False)
-        except Exception:
+        except Exception as e:
+            print(e)
             pass
 
     def set_initial_date(self, deadline_str):
@@ -806,8 +818,17 @@ class CreateTaskOverlay(QWidget):
     def acceptOverlay(self):
         if self.is_submitting:
             return
+        
         name = self.nameInput.text().strip()
         readable_deadline, iso_deadline, dt_obj = self.get_deadline_values()
+
+        if not any(char.isalnum() for char in name):
+            palette = self.nameInput.palette()
+            palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(self.theme.state_neg_bg.hex1))
+            self.nameInput.setPlaceholderText("ERROR: NAME FIELD CANNOT BE EMPTY")
+            self.nameInput.setPalette(palette)
+            return
+
 
         if not self.is_subtask and dt_obj < datetime.date.today():
             QMessageBox.warning(self, "Invalid Deadline", "The deadline cannot be set to a date before the current date.")
@@ -825,7 +846,7 @@ class CreateTaskOverlay(QWidget):
         if name and self.on_create_callback:
             self.is_submitting = True
             if self.is_subtask:
-                self.on_create_callback(name, weight)  # Passes correct weight for subtasks
+                self.on_create_callback(name, weight)
             else:
                 self.on_create_callback(name, deadline, weight)
             QTimer.singleShot(250, lambda: setattr(self, 'is_submitting', False))

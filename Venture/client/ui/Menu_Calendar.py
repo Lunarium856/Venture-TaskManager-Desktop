@@ -3,7 +3,7 @@ from typing import Optional
 from CustomWidgets import HoverButton, SmoothGradientWidget, DueTasksPopup
 from PyQt6.QtCore import Qt, QPoint
 from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QColor
 import datetime
 
 class DayCellWidget(QWidget):
@@ -51,39 +51,51 @@ class DayCellWidget(QWidget):
             f"color: {self.theme.core_buttontext};"
             f"border-radius: 6px; padding: 2px 6px;"
         )
+        badge_container = QHBoxLayout()
 
         # Due Projects badge
         proj_count = len(self.project_events)
         if proj_count > 0:
-            projBadgeLbl = QLabel(f"{proj_count} project{'s' if proj_count != 1 else ''}", self)
+            projBadgeLbl = QLabel(f"{proj_count}", self)
             projBadgeLbl.setFont(QFont(self.activeFont, 9, QFont.Weight.Bold))
+            projBadgeLbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            projBadgeLbl.setFixedSize(26, 26)
             projBadgeLbl.setStyleSheet(
                 badge_style_base
                 + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.card_progress.hex1}, stop:0.9 {self.theme.card_progress.hex2});"
             )
-            layout.addWidget(projBadgeLbl)
+            badge_container.addWidget(projBadgeLbl)
 
-        layout.addStretch()
 
         # Due Tasks badge
         task_count = len(self.task_events)
         if task_count > 0:
-            taskBadgeLbl = QLabel(f"{task_count} task{'s' if task_count != 1 else ''}", self)
+            taskBadgeLbl = QLabel(f"{task_count}", self)
             taskBadgeLbl.setFont(QFont(self.activeFont, 9, QFont.Weight.Bold))
+            taskBadgeLbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            taskBadgeLbl.setFixedSize(26, 26)
             taskBadgeLbl.setStyleSheet(
                 badge_style_base
                 + f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0.2 {self.theme.state_pos_bg.hex1}, stop:0.9 {self.theme.state_pos_bg.hex2});"
             )
-            layout.addWidget(taskBadgeLbl)
+            badge_container.addWidget(taskBadgeLbl)
+
+        badge_container.addStretch()
+        layout.addStretch()
+        layout.addLayout(badge_container)
 
         # Cell styling
-        bg_opacity = "0.35" if is_today else ("0.15" if self.is_current_month else "0.05")
+        bg_opacity = "0.65" if is_today else ("0.35" if self.is_current_month else "0.15")
         self.resting_border = self.theme.state_pos_bg.hex2 if is_today else self.theme.sidebar_border
         self.hover_border = self.theme.state_pos_border_hover
 
         self.setStyleSheet(
             "QWidget#DayCellWidget {"
-            f"    background-color: rgba(30, 30, 30, {bg_opacity});"
+            f"    background-color: rgba("
+            f"        {QColor(self.theme.core_section_bg.hex1).red()},"
+            f"        {QColor(self.theme.core_section_bg.hex1).green()},"
+            f"        {QColor(self.theme.core_section_bg.hex1).blue()},"
+            f"        {bg_opacity});"
             f"    border: 2px solid {self.resting_border};"
             f"    border-radius: 10px;"
             "}"
@@ -247,6 +259,7 @@ class CalendarPage(QWidget):
         mainLayout.addLayout(bottomBar)
 
         self.populateCalendar()
+        self._initialized_once = True
 
     def hideDueTasksPopup(self):
         popup = getattr(self, "_active_popup", None)
@@ -259,6 +272,9 @@ class CalendarPage(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if not getattr(self, "_initialized_once", False):
+            self._initialized_once = True
+            return
         self.populateCalendar()
 
     def hideEvent(self, event):
